@@ -1,184 +1,101 @@
 import { ProjectFile } from "@project-brain/types";
-import * as path from "path";
+
+const RE_IMPORT = /^\s*(import\s+.*?\s+from\s+['"](.+?)['"]|import\s*\{[^}]*\}\s*from\s+['"](.+?)['"]|require\s*\(\s*['"](.+?)['"]\s*\))/gm;
+const RE_EXPORT = /^\s*(export\s+(default\s+)?(function|class|const|let|var|interface|type|enum)\s+(\w+)|export\s*\{[^}]*\})/gm;
+const RE_PRISMA_TABLE = /^model\s+(\w+)\s*\{/gm;
+const RE_SQL_TABLE = /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["`]?(\w+)["`]?/gi;
 
 export class Parser {
-  /**
-   * Parse TypeScript/JavaScript file for imports, exports, interfaces, and functions.
-   */
-  parseTypeScript(filepath: string, content: string): { imports: string[]; exports: string[]; interfaces: string[]; functions: string[] } {
-    const result = {
-      imports: [] as string[],
-      exports: [] as string[],
-      interfaces: [] as string[],
-      functions: [] as string[],
-    };
-
-    try {
-      const importRegex = /(?:import\s+(?:[^;]*\s+from\s+)?["']([^"']+)["']/g;
-      let match;
-      while ((match = importRegex.exec(content)) !== null) {
-        result.imports.push(match[1]);
-      }
-
-      const exportRegex = /(?:export\s+(?:default\s+)?(?:async\s+)?(?:function\s+|const\s+|let\s+|var\s+|class\s+|interface\s+|type\s+|enum\s+)(\w+)/g;
-      while ((match = exportRegex.exec(content)) !== null) {
-        result.exports.push(match[1]);
-      }
-
-      const interfaceRegex = /interface\s+(\w+)/g;
-      while ((match = interfaceRegex.exec(content)) !== null) {
-        result.interfaces.push(match[1]);
-      }
-
-      const functionRegex = /(?:export\s+)?(?:async\s+)?function\s*(\w+)/g;
-      while ((match = functionRegex.exec(content)) !== null) {
-        result.functions.push(match[1]);
-      }
-    } catch {
-      // Return empty result on error
+  parseTypeScript(filepath: string, content: string): {
+    imports: string[], exports: string[], interfaces: string[], functions: string[]
+  } {
+    const imports: string[] = [];
+    const exports: string[] = [];
+    const interfaces: string[] = [];
+    const functions: string[] = [];
+    let match;
+    while ((match = RE_IMPORT.exec(content)) !== null) {
+      const src = match[2] || match[3] || match[4];
+      if (src && !src.startsWith(".") && !src.startsWith("@/")) imports.push(src);
     }
-
-    return result;
+    while ((match = RE_EXPORT.exec(content)) !== null) {
+      const name = match[4];
+      if (name) exports.push(name);
+    }
+    for (const m of content.matchAll(/export\s+(?:async\s+)?function\s+(\w+)/g)) functions.push(m[1]);
+    for (const m of content.matchAll(/export\s+interface\s+(\w+)/g)) interfaces.push(m[1]);
+    return { imports, exports, interfaces, functions };
   }
 
-  /**
-   * Parse route definitions from file content based on framework.
-   */
-  parseRoute(content: string, framework: "react" | "nextjs" | "express" | "laravel" | "vue"): { route: string; method: string }[] {
-    const routes: { route: string; method: string }[] = [];
-
-    try {
-      switch (framework) {
-        case "nextjs":
-          const nextRouteRegex = /router\.(?:push|replace)\s*\(\s*["']([^"']+)["']/g;
-          let match;
-          while ((match = nextRouteRegex.exec(content)) !== null) {
-            routes.push({ route: match[1], method: "GET" });
-          }
-          break;
-        case "react":
-          const reactRouteRegex = /to\s*=\s*["']([^"']+)["']/g;
-          while ((match = reactRouteRegex.exec(content)) !== null) {
-            routes.push({ route: match[1], method: "GET" });
-          }
-          break;
-        case "express":
-          const expressMethodRegex = /(?:app|router)\.(get|post|put|patch|delete|head|options)\s*\(\s*["']([^"']+)["']/gi;
-          while ((match = expressMethodRegex.exec(content)) !== null) {
-            routes.push({ route: match[2], method: match[1].toUpperCase() });
-          }
-          break;
-        case "laravel":
-          const laravelRouteRegex = /Route::(get|post|put|patch|delete)\s*\(\s*["']([^"']+)["']/gi;
-          while ((match = laravelRouteRegex.exec(content)) !== null) {
-            routes.push({ route: match[2], method: match[1].toUpperCase() });
-          }
-          break;
-        case "vue":
-          const vueRouteRegex = /path:\s*["']([^"']+)["']/g;
-          while ((match = vueRouteRegex.exec(content)) !== null) {
-            routes.push({ route: match[1], method: "GET" });
-          }
-          break;
-      }
-    } catch {
-      // Return empty array on error
-    }
-
-    return routes;
+  detectFramework(content: string, filepath: string): string | null {
+    if (/next\/image|app\/directory|generateStaticParams|metadata/i.test(content)) return "nextjs";
+    if (/<Route\b|react-router|BrowserRouter|Routes/i.test(content)) return "react-router";
+    if (/Route::(get|post|put|delete|any)/i.test(content)) return "laravel";
+    if (/\.(get|post|put|patch|delete)\s*\(/i.test(content)) return "express";
+    if (/@nestjs|@Controller|@Get|@Post/i.test(content)) return "nestjs";
+    if (/createRouter|createWebHistory|VueRouter/i.test(content)) return "vue-router";
+    if (/Koa|koa-router|new Router\s*\(/i.test(content)) return "koa";
+    return null;
   }
 
-  /**
-   * Parse Prisma schema content for table definitions.
-   */
+  detectORM(content: string): string | null {
+    if (/@prisma|\bprisma\./i.test(content)) return "prisma";
+    if (/drizzle-orm|drizzle/i.test(content)) return "drizzle";
+    if (/typeorm|@Entity|@Column|@PrimaryGeneratedColumn/i.test(content)) return "typeorm";
+    if (/\bknex\b|new\s+Knex|Knex/i.test(content)) return "knex";
+    if (/Schema::|Blueprint|migrations/i.test(content)) return "eloquent";
+    if (/\bCREATE\s+TABLE\b/i.test(content)) return "raw-sql";
+    return null;
+  }
+
+  detectTestFramework(content: string): string | null {
+    if (/vitest/i.test(content)) return "vitest";
+    if (/jest/i.test(content)) return "jest";
+    if (/def test_|import pytest/i.test(content)) return "pytest";
+    if (/function\s+test_|PHPUnit|TestCase/i.test(content)) return "phpunit";
+    if (/describe\s*\(|it\s*\(|expect\s*\(/i.test(content)) return "jest";
+    return null;
+  }
+
   parsePrismaSchema(content: string): { tables: string[]; columns: { name: string; type: string }[] }[] {
     const tables: { tables: string[]; columns: { name: string; type: string }[] }[] = [];
-
-    try {
-      const modelRegex = /model\s+(\w+)\s*\{([^}]+)\}/gs;
-      let match;
-      while ((match = modelRegex.exec(content)) !== null) {
-        const tableName = match[1];
-        const modelBody = match[2];
-        const columns: { name: string; type: string }[] = [];
-
-        const columnRegex = /(\w+)\s+(\w+)/g;
-        let colMatch;
-        while ((colMatch = columnRegex.exec(modelBody)) !== null) {
-          columns.push({ name: colMatch[1], type: colMatch[2] });
-        }
-
-        tables.push({ tables: [tableName], columns });
+    let tableMatch;
+    while ((tableMatch = RE_PRISMA_TABLE.exec(content)) !== null) {
+      const tableName = tableMatch[1];
+      const tableStart = tableMatch.index + tableMatch[0].length;
+      let i = tableStart, depth = 1;
+      const bodyLines: string[] = [];
+      while (i < content.length && depth > 0) {
+        if (content[i] === "{") depth++;
+        else if (content[i] === "}") { depth--; if (depth === 0) break; }
+        else if (content[i] === "\n" && depth >= 1) bodyLines.push(content.substring(tableStart + 1, i).trim());
+        i++;
       }
-    } catch {
-      // Return empty array on error
+      const columns = bodyLines.filter(l => l.length > 0).map(line => {
+        const parts = line.split(/\s+/);
+        return { name: parts[0], type: parts[1] || "String" };
+      });
+      tables.push({ tables: [tableName], columns });
     }
-
     return tables;
   }
 
-  /**
-   * Extract table names from SQL content.
-   */
   parseSQL(content: string): string[] {
     const tables: string[] = [];
-
-    try {
-      const createTableRegex = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:["\']?([^"\s]+)["\']?/gi;
-      let match;
-      while ((match = createTableRegex.exec(content)) !== null) {
-        tables.push(match[1].replace(/"/g, ""));
-      }
-    } catch {
-      // Return empty array on error
-    }
-
+    let m;
+    while ((m = RE_SQL_TABLE.exec(content)) !== null) tables.push(m[1]);
     return tables;
   }
 
-  /**
-   * Check if a file is a route file based on path patterns.
-   */
   isRouteFile(filepath: string): boolean {
-    try {
-      const basename = path.basename(filepath).toLowerCase();
-      const dir = filepath.toLowerCase();
-      return (
-        basename.includes("route") ||
-        dir.includes("/routes/") ||
-        dir.includes("/pages/") ||
-        dir.includes("/app/") ||
-        basename.startsWith("index.") ||
-        basename === "page.tsx" ||
-        basename === "page.vue" ||
-        basename === "page.jsx"
-      );
-    } catch {
-      return false;
-    }
+    const upper = filepath.toUpperCase();
+    return upper.includes("ROUTES") || upper.includes("ROUTER") || upper.includes("API/") || upper.includes("/ROUTES/");
   }
 
-  /**
-   * Check if a file is a configuration file.
-   */
   isConfigFile(filepath: string): boolean {
-    try {
-      const basename = path.basename(filepath).toLowerCase();
-      return (
-        basename === "package.json" ||
-        basename === "tsconfig.json" ||
-        basename === "prisma.yml" ||
-        basename === "prisma" ||
-        basename.includes(".config.") ||
-        basename.startsWith(".env") ||
-        basename === "composer.json" ||
-        basename === "go.mod" ||
-        basename === "cargo.toml"
-      );
-    } catch {
-      return false;
-    }
+    const ext = filepath.split(".").pop()?.toLowerCase();
+    return ext === "json" || ext === "yaml" || ext === "yml" || ext === "toml" || filepath.endsWith(".config.ts");
   }
 }
 
-export default Parser;
+export const parser = new Parser();

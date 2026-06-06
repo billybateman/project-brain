@@ -1,72 +1,55 @@
-import { KnowledgeGraph, ProjectFile, RouteNode, ApiNode, DatabaseNode } from "@project-brain/types";
-import { Logger } from "@project-brain/shared";
-
-/**
- * Resolve all related files for a given file by following import chains.
- */
-export function resolveRelatedFiles(
-  filepath: string,
-  graph: KnowledgeGraph,
-  maxDepth = 3
-): string[] {
+export function resolveRelatedFiles(files: string[], graph: any): string[] {
   const related = new Set<string>();
+  const fileMap = new Map(Object.entries(graph.files || {}));
+  const importGraph = new Map<string, Set<string>>();
+
+  for (const [f] of fileMap) typeof f === "string" && importGraph.set(f, new Set());
+
+  for (const [filePath, fileData] of Object.entries(graph.files || {})) {
+    const imports = (fileData as any).imports || [];
+    if (importGraph.has(filePath)) {
+      imports.forEach((imp: string) => importGraph.get(filePath)!.add(imp));
+    }
+  }
+
   const visited = new Set<string>();
+  function dfs(filePath: string, depth = 0, maxDepth = 3): void {
+    if (depth > maxDepth || visited.has(filePath)) return;
+    visited.add(filePath);
+    const deps = importGraph.get(filePath);
+    if (deps) for (const dep of deps) { related.add(dep); dfs(dep, depth + 1, maxDepth); }
+  }
 
-  const traverse = (currentPath: string, depth: number) => {
-    if (depth > maxDepth || visited.has(currentPath)) {
-      return;
-    }
-
-    visited.add(currentPath);
-    const file = graph.files?.[currentPath];
-    
-    if (file && file.imports) {
-      for (const imp of file.imports) {
-        related.add(imp);
-        traverse(imp, depth + 1);
-      }
-    }
-  };
-
-  traverse(filepath, 0);
+  for (const f of files) { dfs(f); related.add(f); }
   return Array.from(related);
 }
 
-/**
- * Find all files that reference a given file.
- */
-export function findReferencingFiles(
-  targetFile: string,
-  graph: KnowledgeGraph
-): string[] {
-  const references: string[] = [];
-
-  for (const [filepath, file] of Object.entries(graph.files || {})) {
-    if (file.imports && file.imports.includes(targetFile)) {
-      references.push(filepath);
-    }
-  }
-
-  return references;
+export function resolveRoutesForFiles(files: string[], graph: any): any[] {
+  return graph.routes?.filter((r: any) => files.some(f => r.file?.includes(f) || f.includes(r.file || ""))) || [];
 }
 
-/**
- * Resolve route-related files.
- */
-export function resolveRouteRelated(
-  route: RouteNode,
-  graph: KnowledgeGraph
-): string[] {
-  const files: string[] = [];
-
-  if (route.page) files.push(route.page);
-  if (route.component) files.push(route.component);
-  if (route.controller) files.push(route.controller);
-
-  for (const apiId of route.apis) {
-    const api = graph.apis?.find((a) => a.id === apiId);
-    if (api && api.service) files.push(api.service);
+export function resolveApisForFiles(files: string[], graph: any): any[] {
+  const result: any[] = [];
+  for (const f of files) {
+    const apis = graph.apis?.filter((a: any) => a.controller?.toLowerCase().includes(f.split("/").pop()?.replace(/\.[^.]+$/, "").toLowerCase() || ""));
+    if (apis) result.push(...apis);
   }
+  return result;
+}
 
-  return [...new Set(files)];
+export function resolveTablesForRoutes(routes: any[], graph: any): string[] {
+  const tableSet = new Set<string>();
+  const routePaths = routes.map(r => r.route.toLowerCase());
+  for (const table of graph.database) {
+    for (const route of routePaths) {
+      if (route.includes(table.name.toLowerCase()) || table.name.toLowerCase().includes(route.split("/").pop() || "")) {
+        tableSet.add(table.name);
+      }
+    }
+  }
+  return Array.from(tableSet);
+}
+
+export function resolveTestsForFiles(files: string[], graph: any): any[] {
+  return graph.tests?.filter((t: any) => files.some(f => t.file?.includes(f.split("/").pop()?.replace(/\.[^.]+$/, "") || "") || f.includes(t.file || ""))) || [];
 }

@@ -1,184 +1,125 @@
-import { KnowledgeGraph, Context, Intent, FeatureNode, RouteNode, ApiNode, DatabaseNode, Commit } from "@project-brain/types";
-import { Logger } from "@project-brain/shared";
-import { detectIntent, resolveFeature } from "./intent";
+import { Intent, KnowledgeGraph, Commit, ProjectFile, RouteNode, ApiNode, DatabaseNode } from "@project-brain/types";
+import { JsonHelper } from "@project-brain/shared";
+import { detectIntent as detectIntentRaw, resolveFeature, ParsedIntent } from "./intent";
+import { resolveRelatedFiles } from "./related";
+
+export interface BuiltContext {
+  query: string;
+  feature: string | undefined;
+  featureNodes: any[];
+  routes: any[];
+  apis: any[];
+  database: any[];
+  files: string[];
+  tests: any[];
+  services: string[];
+  history: Commit[];
+  relatedFiles: string[];
+  scope: string;
+}
 
 export class ContextBuilder {
   private graph: KnowledgeGraph;
   private history: Commit[];
-  private config: any;
-  private logger: Logger;
 
-  constructor(graph: KnowledgeGraph, history: Commit[] = [], config: any = {}) {
+  constructor(graph: KnowledgeGraph, history: Commit[] = []) {
     this.graph = graph;
     this.history = history;
-    this.config = config;
-    this.logger = new Logger({ prefix: "context-builder" });
   }
 
-  /**
-   * Detect intent from a query string.
-   */
-  detectIntent(query: string): Intent {
-    return detectIntent(query);
+  detectIntent(query: string): any {
+    return detectIntentRaw(query);
   }
 
-  /**
-   * Resolve feature nodes from intent.
-   */
-  resolveFeature(intent: Intent, graph: KnowledgeGraph): FeatureNode[] {
-    return resolveFeature(intent, graph);
-  }
+  resolveFeature(intent: any): any[] { return resolveFeature(intent, this.graph as any); }
 
-  /**
-   * Resolve files related to a feature.
-   */
-  resolveFiles(feature: FeatureNode, graph: KnowledgeGraph): string[] {
-    const files: string[] = [];
-
-    try {
-      files.push(...(feature.routes || []));
-      files.push(...(feature.apis || []));
-      files.push(...(feature.tables || []));
-      files.push(...(feature.components || []));
-      files.push(...(feature.controllers || []));
-    } catch (error) {
-      this.logger.error("Failed to resolve files", error);
+  resolveFiles(featureNodes: any[]): string[] {
+    const files = new Set<string>();
+    for (const f of featureNodes) {
+      const fn = f as any;
+      (fn.pages || []).forEach((p: string) => p && files.add(p));
+      (fn.services || []).forEach((p: string) => p && files.add(p));
+      (fn.controllers || []).forEach((p: string) => p && files.add(p));
+      (fn.components || []).forEach((p: string) => p && files.add(p));
     }
-
-    return files;
+    return Array.from(files);
   }
 
-  /**
-   * Resolve routes related to a feature.
-   */
-  resolveRoutes(feature: FeatureNode, graph: KnowledgeGraph): RouteNode[] {
-    const routes: RouteNode[] = [];
-
-    try {
-      if (graph.routes && feature.routes) {
-        for (const routeId of feature.routes) {
-          const route = graph.routes.find((r) => r.id === routeId);
-          if (route) routes.push(route);
-        }
-      }
-    } catch (error) {
-      this.logger.error("Failed to resolve routes", error);
+  resolveRoutes(featureNodes: any[]): any[] {
+    const routeSet = new Set<string>();
+    for (const f of featureNodes) {
+      const fn = f as any;
+      (fn.routes || []).forEach((r: any) => routeSet.add(typeof r === "string" ? r : JSON.stringify(r)));
     }
-
-    return routes;
+    return [...routeSet].map(s => { try { return JSON.parse(s); } catch { return { route: s }; } });
   }
 
-  /**
-   * Resolve APIs related to a feature.
-   */
-  resolveApis(feature: FeatureNode, graph: KnowledgeGraph): ApiNode[] {
-    const apis: ApiNode[] = [];
-
-    try {
-      if (graph.apis && feature.apis) {
-        for (const apiId of feature.apis) {
-          const api = graph.apis.find((a) => a.id === apiId);
-          if (api) apis.push(api);
-        }
-      }
-    } catch (error) {
-      this.logger.error("Failed to resolve APIs", error);
+  resolveApis(featureNodes: any[]): any[] {
+    const apiSet = new Set<string>();
+    for (const f of featureNodes) {
+      const fn = f as any;
+      (fn.apis || []).forEach((a: string) => apiSet.add(a));
     }
-
-    return apis;
+    return [...apiSet].map(s => { try { return JSON.parse(s); } catch { return { endpoint: s }; } });
   }
 
-  /**
-   * Resolve database tables related to a feature.
-   */
-  resolveTables(feature: FeatureNode, graph: KnowledgeGraph): DatabaseNode[] {
-    const tables: DatabaseNode[] = [];
-
-    try {
-      if (graph.database && feature.tables) {
-        for (const tableId of feature.tables) {
-          const table = graph.database.find((t) => t.id === tableId);
-          if (table) tables.push(table);
-        }
-      }
-    } catch (error) {
-      this.logger.error("Failed to resolve tables", error);
+  resolveTables(featureNodes: any[]): any[] {
+    const tableSet = new Set<string>();
+    for (const f of featureNodes) {
+      const fn = f as any;
+      (fn.tables || []).forEach((t: string) => tableSet.add(t));
     }
-
-    return tables;
+    return [...tableSet].map(t => {
+      const found = (this.graph as any).database?.find((d: any) => d.table === t);
+      return found || { table: t, columns: [], indexes: [], relationships: [], orm: "unknown" };
+    });
   }
 
-  /**
-   * Resolve test files related to a feature.
-   */
-  resolveTests(feature: FeatureNode, graph: KnowledgeGraph): string[] {
-    const tests: string[] = [];
-
-    try {
-      tests.push(...(feature.tests || []));
-    } catch (error) {
-      this.logger.error("Failed to resolve tests", error);
+  resolveTests(featureNodes: any[]): string[] {
+    const tests = new Set<string>();
+    for (const f of featureNodes) {
+      const fn = f as any;
+      (fn.tests || []).forEach((t: string) => tests.add(t));
     }
-
-    return tests;
+    return Array.from(tests);
   }
 
-  /**
-   * Resolve history for a feature.
-   */
-  resolveHistory(feature: FeatureNode, history: Commit[]): Commit[] {
-    try {
-      return history.filter((commit) =>
-        commit.filesChanged.some((file) => {
-          const parts = file.split("/");
-          return parts.some((part) => part.includes(feature.name));
-        })
-      );
-    } catch (error) {
-      this.logger.error("Failed to resolve history", error);
-      return [];
-    }
+  resolveHistory(featureName: string): any[] {
+    if (!featureName) return [];
+    return this.history.filter((h: any) => h.message.toLowerCase().includes(featureName.toLowerCase())).slice(0, 10);
   }
 
-  /**
-   * Main pipeline to build context from query.
-   */
-  buildContext(query: string): Context {
-    const context: Context = {
+  async buildContext(query: string, _options: { maxHistory?: number } = {}): Promise<BuiltContext> {
+    const intent = this.detectIntent(query);
+    const featureNodes = this.resolveFeature(intent);
+    const files = this.resolveFiles(featureNodes);
+    const routes = this.resolveRoutes(featureNodes);
+    const apis = this.resolveApis(featureNodes);
+    const tables = this.resolveTables(featureNodes);
+    const tests = this.resolveTests(featureNodes);
+    const history = featureNodes.length > 0 ? this.resolveHistory(featureNodes[0]?.name || "") : [];
+    const relatedFiles = resolveRelatedFiles(files, this.graph as any);
+
+    const context: BuiltContext = {
       query,
-      feature: undefined,
-      featureNodes: [],
-      routes: [],
-      apis: [],
-      database: [],
-      files: [],
-      tests: [],
+      feature: (intent as any).feature || featureNodes[0]?.name,
+      featureNodes,
+      routes,
+      apis,
+      database: tables,
+      files,
+      tests,
       services: [],
-      history: [],
-      relatedFiles: [],
-      scope: "repository",
+      history,
+      relatedFiles,
+      scope: (intent as any).scope || "repository",
     };
 
-    try {
-      const intent = this.detectIntent(query);
-      context.scope = intent.scope;
-      context.feature = intent.feature;
-
-      const features = this.resolveFeature(intent, this.graph);
-      context.featureNodes = features;
-
-      for (const feature of features) {
-        context.files.push(...this.resolveFiles(feature, this.graph));
-        context.routes.push(...this.resolveRoutes(feature, this.graph));
-        context.apis.push(...this.resolveApis(feature, this.graph));
-        context.database.push(...this.resolveTables(feature, this.graph));
-        context.tests.push(...this.resolveTests(feature, this.graph));
-        context.history.push(...this.resolveHistory(feature, this.history));
-      }
-    } catch (error) {
-      this.logger.error("Failed to build context", error);
-    }
+    const cacheDir = process.env.PROJECT_BRAIN_CACHE_DIR;
+    if (cacheDir) await JsonHelper.writeJson(`${cacheDir}/last-context.json`, context);
 
     return context;
   }
 }
+
+export const contextBuilder = new ContextBuilder({} as KnowledgeGraph);

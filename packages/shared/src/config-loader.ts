@@ -1,9 +1,6 @@
-import fs from "fs-extra";
-import path from "path";
 import { z } from "zod";
-import { ProjectConfig } from "@project-brain/types";
 
-export const BrainConfigSchema: z.ZodType<ProjectConfig> = z.object({
+export const BrainConfigSchema = z.object({
   brainDir: z.string().default(".project-brain"),
   knowledgeDir: z.string().default("knowledge"),
   historyDir: z.string().default("history"),
@@ -12,7 +9,7 @@ export const BrainConfigSchema: z.ZodType<ProjectConfig> = z.object({
   generateAgentInstructions: z.boolean().default(true),
   installGitHooks: z.boolean().default(true),
   watchMode: z.boolean().default(false),
-  scanInterval: z.number().default(5000),
+  scanInterval: z.coerce.number().default(5000),
   excludePatterns: z.array(z.string()).default(["node_modules", "dist", "build", ".next", ".git", "vendor", "__pycache__", ".venv", "target"]),
   includePatterns: z.array(z.string()).default(["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.py", "**/*.php", "**/*.rb", "**/*.go", "**/*.rs", "**/*.sql", "**/*.prisma", "**/*.graphql"]),
 });
@@ -39,25 +36,23 @@ export class ConfigLoader {
 
   constructor(projectRoot: string) {
     this.projectRoot = projectRoot;
-    this.configPath = path.join(projectRoot, "brain.config.json");
+    this.configPath = require("path").join(projectRoot, "brain.config.json");
   }
 
   async load(): Promise<BrainConfig> {
-    if (await fs.pathExists(this.configPath)) {
-      try {
+    try {
+      const fs = require("fs-extra");
+      if (await fs.pathExists(this.configPath)) {
         const raw = await fs.readJson(this.configPath);
         const result = BrainConfigSchema.safeParse(raw);
-        if (result.success) {
-          return result.data;
-        }
-      } catch {
-        // Fall through to default
+        if (result.success) return result.data;
       }
-    }
+    } catch { /* skip */ }
     return DEFAULT_CONFIG;
   }
 
   async save(config: BrainConfig): Promise<void> {
+    const fs = require("fs-extra");
     await fs.ensureDir(this.projectRoot);
     await fs.writeJson(this.configPath, config, { spaces: 2 });
   }
@@ -68,29 +63,29 @@ export class ConfigLoader {
 }
 
 export function getBrainDir(projectRoot: string, config: BrainConfig): string {
-  return path.join(projectRoot, config.brainDir);
+  return require("path").join(projectRoot, config.brainDir);
 }
 
 export function getKnowledgeDir(projectRoot: string, config: BrainConfig): string {
-  return path.join(projectRoot, config.brainDir, config.knowledgeDir);
+  return require("path").join(projectRoot, config.brainDir, config.knowledgeDir);
 }
 
 export function getHistoryDir(projectRoot: string, config: BrainConfig): string {
-  return path.join(projectRoot, config.brainDir, config.historyDir);
+  return require("path").join(projectRoot, config.brainDir, config.historyDir);
 }
 
 export function getCacheDir(projectRoot: string, config: BrainConfig): string {
-  return path.join(projectRoot, config.brainDir, config.cacheDir);
+  return require("path").join(projectRoot, config.brainDir, config.cacheDir);
 }
 
 export function getKnowledgePath(projectRoot: string, config: BrainConfig, filename: string): string {
-  return path.join(getKnowledgeDir(projectRoot, config), filename);
+  return require("path").join(getKnowledgeDir(projectRoot, config), filename);
 }
 
 export function getHistoryPath(projectRoot: string, config: BrainConfig, filename: string): string {
-  return path.join(getHistoryDir(projectRoot, config), filename);
+  return require("path").join(getHistoryDir(projectRoot, config), filename);
 }
 
 export function getCachePath(projectRoot: string, config: BrainConfig, filename: string): string {
-  return path.join(getCacheDir(projectRoot, config), filename);
+  return require("path").join(getCacheDir(projectRoot, config), filename);
 }

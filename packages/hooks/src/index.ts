@@ -1,77 +1,72 @@
-import path from "path";
 import fs from "fs-extra";
-import { Logger } from "@project-brain/shared";
+import path from "path";
 
-const HOOK_SCRIPTS: Record<string, string> = {
-  "post-commit": `#!/bin/sh
-# Project Brain post-commit hook
-project-brain update --quiet
-`,
-  "post-merge": `#!/bin/sh
-# Project Brain post-merge hook
-project-brain update --quiet
-`,
-  "pre-push": `#!/bin/sh
-# Project Brain pre-push hook
-project-brain update --quiet
-`,
+export interface HookConfig {
+  projectRoot: string;
+  brainExec: string;
+  hooks: string[];
+}
+
+const HOOK_TEMPLATES: Record<string, string> = {
+  "post-commit": `#!/bin/bash
+# Project Brain - Auto-update after commit
+project-brain update 2>/dev/null || true\n`,
+  "post-merge": `#!/bin/bash
+# Project Brain - Auto-update after merge/pull
+project-brain update 2>/dev/null || true\n`,
+  "post-checkout": `#!/bin/bash
+# Project Brain - Auto-update after checkout
+project-brain update 2>/dev/null || true\n`,
+  "pre-push": `#!/bin/bash
+# Project Brain - Pre-push validation
+project-brain status 2>/dev/null || true\n`,
 };
 
 export class HookInstaller {
   private projectRoot: string;
-  private logger: Logger;
+  private hooksDir: string;
 
   constructor(projectRoot: string) {
     this.projectRoot = projectRoot;
-    this.logger = new Logger({ prefix: "hooks" });
+    this.hooksDir = path.join(projectRoot, ".git", "hooks");
   }
 
-  /**
-   * Install git hooks for the project.
-   */
-  async install(hookNames: string[]): Promise<void> {
-    try {
-      const hooksDir = path.join(this.projectRoot, ".git", "hooks");
-      await fs.ensureDir(hooksDir);
-
-      for (const hookName of hookNames) {
-        const hookPath = path.join(hooksDir, hookName);
-        const template = this.getHookTemplate(hookName);
-        
-        await fs.writeFile(hookPath, template, "utf-8");
-        await fs.chmod(hookPath, 0o755);
+  async install(hookNames: string[] = ["post-commit", "post-merge", "post-push"]): Promise<void> {
+    await fs.ensureDir(this.hooksDir);
+    for (const name of hookNames) {
+      const hookPath = path.join(this.hooksDir, name);
+      const template = HOOK_TEMPLATES[name];
+      if (template) {
+        await fs.writeFile(hookPath, template, { mode: 0o755 });
       }
-
-      this.logger.info(`Installed ${hookNames.length} hooks`);
-    } catch (error) {
-      this.logger.error("Failed to install hooks", error);
     }
   }
 
-  /**
-   * Get hook script content by hook name.
-   */
   getHookTemplate(hookName: string): string {
-    return HOOK_SCRIPTS[hookName] || "";
+    return HOOK_TEMPLATES[hookName] || "";
   }
 
-  /**
-   * Uninstall git hooks.
-   */
-  async uninstall(hookNames: string[]): Promise<void> {
-    try {
-      const hooksDir = path.join(this.projectRoot, ".git", "hooks");
-
-      for (const hookName of hookNames) {
-        const hookPath = path.join(hooksDir, hookName);
-        if (await fs.pathExists(hookPath)) {
-          await fs.remove(hookPath);
-        }
+  async uninstall(hookNames: string[] = ["post-commit", "post-merge", "post-push"]): Promise<void> {
+    for (const name of hookNames) {
+      const hookPath = path.join(this.hooksDir, name);
+      if (await fs.pathExists(hookPath)) {
+        const content = await fs.readFile(hookPath, "utf-8");
+        if (content.includes("Project Brain")) await fs.remove(hookPath);
       }
-
-      this.logger.info(`Uninstalled ${hookNames.length} hooks`);
-    } catch (error) {
-      this.logger.error("Failed to uninstall hooks", error);
     }
+  }
+
+  async isInstalled(hookName: string): Promise<boolean> {
+    const hookPath = path.join(this.hooksDir, hookName);
+    if (!(await fs.pathExists(hookPath))) return false;
+    const content = await fs.readFile(hookPath, "utf-8");
+    return content.includes("Project Brain");
+  }
+
+  async list(): Promise<{ name: string; installed: boolean }[]> {
+    const allHooks = Object.keys(HOOK_TEMPLATES);
+    return Promise.all(allHooks.map(async name => ({ name, installed: await this.isInstalled(name) })));
   }
 }
+
+export const hookInstaller = (projectRoot: string) => new HookInstaller(projectRoot);

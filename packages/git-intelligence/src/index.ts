@@ -1,148 +1,120 @@
-import { Commit, Branch, GitHistory, FeatureHistory, ProjectConfig } from "@project-brain/types";
-import { Logger } from "@project-brain/shared";
-import { exec } from "child_process";
-import { promisify } from "util";
+import simpleGit, { SimpleGit, LogOptions } from "simple-git";
+import fs from "fs-extra";
 import path from "path";
+import { Commit, Branch, GitHistory } from "@project-brain/types";
 
-const execAsync = promisify(exec);
+export interface GitScanResult {
+  commits: Commit[];
+  branches: Branch[];
+  tags: string[];
+  currentBranch: string;
+}
 
 export class GitIntelligence {
+  private git: SimpleGit;
   private gitDir: string;
-  private logger: Logger;
 
-  constructor(gitDir: string) {
+  constructor(gitDir: string = ".git") {
     this.gitDir = gitDir;
-    this.logger = new Logger({ prefix: "git-intelligence" });
+    this.git = simpleGit(path.resolve(gitDir));
   }
 
-  /**
-   * Get git commit history.
-   */
-  async getCommits(limit?: number): Promise<Commit[]> {
-    const commits: Commit[] = [];
-
-    try {
-      const cmd = limit ? `git log -n ${limit} --pretty=format:"%H|%an|%ae|%s|%ad" --date=iso` : `git log --pretty=format:"%H|%an|%ae|%s|%ad" --date=iso`;
-      // Placeholder - would execute command and parse output
-    } catch (error) {
-      this.logger.error("Failed to get commits", error);
-    }
-
-    return commits;
-  }
-
-  /**
-   * Get all branches.
-   */
-  async getBranches(): Promise<Branch[]> {
-    const branches: Branch[] = [];
-
-    try {
-      // Placeholder - would execute git branch commands
-    } catch (error) {
-      this.logger.error("Failed to get branches", error);
-    }
-
-    return branches;
-  }
-
-  /**
-   * Get current branch name.
-   */
   async getCurrentBranch(): Promise<string> {
-    try {
-      // Placeholder - would execute git rev-parse --abbrev-ref HEAD
-      return "main";
-    } catch {
-      return "unknown";
-    }
+    try { return await this.git.revparse(["--abbrev-ref", "HEAD"]); } catch { return "unknown"; }
   }
 
-  /**
-   * Get all git tags.
-   */
+  async getBranches(): Promise<Branch[]> {
+    try {
+      const branches = await this.git.branch();
+      const result: Branch[] = [];
+      branches.all?.forEach(name => result.push({ name, current: name === branches.current, ahead: 0, behind: 0 }));
+      return result;
+    } catch { return []; }
+  }
+
   async getTags(): Promise<string[]> {
-    const tags: string[] = [];
-
-    try {
-      // Placeholder - would execute git tag
-    } catch (error) {
-      this.logger.error("Failed to get tags", error);
-    }
-
-    return tags;
+    try { return (await this.git.tags()).all; } catch { return []; }
   }
 
-  /**
-   * Get file change history.
-   */
-  async getFileHistory(filepath: string): Promise<Commit[]> {
-    const commits: Commit[] = [];
-
+  async getCommits(options: { limit?: number } = {}): Promise<Commit[]> {
     try {
-      // Placeholder - would execute git log --follow -- filepath
-    } catch (error) {
-      this.logger.error(`Failed to get file history for ${filepath}`, error);
-    }
-
-    return commits;
+      const opts: LogOptions = { maxCount: options.limit || 100 };
+      const log = await this.git.log(opts);
+      return log.all.map(c => ({
+        hash: c.hash,
+        author: c.author_name,
+        email: c.author_email,
+        message: c.message,
+        date: new Date(c.date).toISOString(),
+        filesChanged: [],
+        insertions: 0,
+        deletions: 0,
+        branch: "",
+        tags: [],
+      }));
+    } catch { return []; }
   }
 
-  /**
-   * Get files changed in a specific commit.
-   */
-  async getCommitChanges(commitHash: string): Promise<string[]> {
-    const files: string[] = [];
-
+  async getFileHistory(filepath: string, limit = 20): Promise<Commit[]> {
     try {
-      // Placeholder - would execute git show --name-only --format=""
-    } catch (error) {
-      this.logger.error(`Failed to get commit changes for ${commitHash}`, error);
-    }
-
-    return files;
+      const log = await this.git.log({ file: path.resolve(filepath), maxCount: limit });
+      return log.all.map(c => ({
+        hash: c.hash,
+        author: c.author_name,
+        email: c.author_email,
+        message: c.message,
+        date: new Date(c.date).toISOString(),
+        filesChanged: [filepath],
+        insertions: 0,
+        deletions: 0,
+        branch: "",
+        tags: [],
+      }));
+    } catch { return []; }
   }
 
-  /**
-   * Get history for a specific feature.
-   */
-  async getFeatureHistory(featureName: string): Promise<FeatureHistory> {
-    const featureHistory: FeatureHistory = {
-      feature: featureName,
-      commits: [],
-      timeline: [],
-    };
-
+  async getCommitChanges(commitHash: string): Promise<{ file: string; status: string }[]> {
     try {
-      // Placeholder - would search commits for feature-related changes
-    } catch (error) {
-      this.logger.error(`Failed to get feature history for ${featureName}`, error);
-    }
-
-    return featureHistory;
+      const diff = await this.git.diff([commitHash + "^", commitHash]);
+      const changes: { file: string; status: string }[] = [];
+      for (const line of diff.split("\n")) {
+        const m = line.match(/^(\w)\s+(.+)$/);
+        if (m) changes.push({ file: m[2].trim(), status: m[1] });
+      }
+      return changes;
+    } catch { return []; }
   }
 
-  /**
-   * Full git scan returning commits, branches, and tags.
-   */
-  async scan(config: ProjectConfig): Promise<GitHistory> {
-    const history: GitHistory = {
-      commits: [],
-      branches: [],
+  async getFeatureHistory(featureName: string, limit = 50): Promise<Commit[]> {
+    const log = await this.git.log({ maxCount: limit });
+    return log.all.filter(c => c.message.toLowerCase().includes(featureName.toLowerCase())).map(c => ({
+      hash: c.hash,
+      author: c.author_name,
+      email: c.author_email,
+      message: c.message,
+      date: new Date(c.date).toISOString(),
+      filesChanged: [],
+      insertions: 0,
+      deletions: 0,
+      branch: "",
       tags: [],
-    };
+    }));
+  }
 
-    try {
-      history.commits = await this.getCommits(100);
-      history.branches = await this.getBranches();
-      history.tags = await this.getTags();
-      history.lastScan = new Date().toISOString();
-      
-      this.logger.info("Git scan completed");
-    } catch (error) {
-      this.logger.error("Git scan failed", error);
-    }
+  async scan(config: any = {}): Promise<GitScanResult> {
+    const currentBranch = await this.getCurrentBranch();
+    const [branches, tags, commits] = await Promise.all([this.getBranches(), this.getTags(), this.getCommits(config)]);
+    return { commits, branches, tags, currentBranch };
+  }
 
-    return history;
+  async save(result: GitScanResult, filepath: string): Promise<void> {
+    await fs.ensureDir(path.dirname(filepath));
+    await fs.writeJson(filepath, result, { spaces: 2 });
+  }
+
+  async load(filepath: string): Promise<GitScanResult | null> {
+    try { return await fs.readJson(filepath); } catch { return null; }
   }
 }
+
+export const gitIntelligence = new GitIntelligence();

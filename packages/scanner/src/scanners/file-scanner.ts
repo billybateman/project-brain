@@ -1,72 +1,57 @@
 import fs from "fs-extra";
 import path from "path";
-import { ProjectFile } from "@project-brain/types";
-import { Logger } from "@project-brain/shared";
+
+export interface FileScanResult {
+  paths: string[];
+  files: Map<string, { path: string; type: string; extension: string; size: number }>;
+}
 
 export class FileScanner {
-  private logger: Logger;
+  private scannedCount = 0;
 
-  constructor() {
-    this.logger = new Logger({ prefix: "file-scanner" });
-  }
+  async scan(projectRoot: string): Promise<FileScanResult> {
+    this.scannedCount = 0;
+    await fs.ensureDir(projectRoot);
+    const files = new Map<string, { path: string; type: string; extension: string; size: number }>();
 
-  /**
-   * Scan project directory for all files and return metadata map.
-   */
-  async scan(projectRoot: string): Promise<Map<string, { path: string; type: string; extension: string; size: number }>> {
-    const result = new Map<string, { path: string; type: string; extension: string; size: number }>();
-
-    try {
-      const walkDir = async (dir: string): Promise<void> => {
-        const entries = await fs.readdir(dir, { withFileTypes: true });
-        
-        for (const entry of entries) {
-          const fullPath = path.join(dir, entry.name);
-          const relativePath = path.relative(projectRoot, fullPath);
-          
-          if (entry.isDirectory()) {
-            if (!entry.name.startsWith(".") && entry.name !== "node_modules" && entry.name !== "dist") {
-              await walkDir(fullPath);
-            }
-          } else if (entry.isFile()) {
-            const stat = await fs.stat(fullPath);
-            const ext = path.extname(fullPath).toLowerCase();
-            const type = this.getFileType(ext);
-            
-            result.set(fullPath, {
-              path: relativePath,
-              type,
-              extension: ext,
-              size: stat.size,
-            });
-          }
+    const walk = async (dir: string): Promise<void> => {
+      let entries: fs.Dirent[];
+      try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
+      for (const entry of entries) {
+        if (entry.name.startsWith(".") && entry.name !== ".env") continue;
+        if (["node_modules","dist","build",".next",".git","vendor","__pycache__",".venv","target","coverage"].includes(entry.name)) continue;
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) { await walk(fullPath); }
+        else if (entry.isFile()) {
+          this.scannedCount++;
+          const stat = await fs.stat(fullPath);
+          const ext = path.extname(entry.name).slice(1).toLowerCase();
+          files.set(fullPath, { path: fullPath, type: this.detectType(entry.name, ext, fullPath), extension: ext, size: stat.size });
         }
-      };
+      }
+    };
 
-      await walkDir(projectRoot);
-      this.logger.info(`Scanned ${result.size} files`);
-    } catch (error) {
-      this.logger.error("Failed to scan files", error);
-    }
-
-    return result;
+    await walk(projectRoot);
+    return { paths: Array.from(files.keys()), files };
   }
 
-  /**
-   * Determine file type from extension.
-   */
-  private getFileType(extension: string): string {
-    const typeMap: Record<string, string> = {
-      ".ts": "unknown",
-      ".tsx": "component",
-      ".js": "unknown",
-      ".jsx": "component",
-      ".py": "unknown",
-      ".php": "unknown",
-      ".sql": "schema",
-      ".prisma": "schema",
-      ".json": "config",
-    };
-    return typeMap[extension] || "unknown";
+  private detectType(filename: string, ext: string, fullPath: string): string {
+    const lower = filename.toLowerCase();
+    if (lower.includes("route") || lower.includes("router")) return "route";
+    if (lower.includes("controller") || lower.includes("handler")) return "controller";
+    if (lower.includes("service")) return "service";
+    if (lower.includes("model")) return "model";
+    if (lower.includes("migration")) return "migration";
+    if (lower.includes("test") || lower.includes("spec")) return "test";
+    if (lower.includes("middleware")) return "middleware";
+    if (lower.includes("config")) return "config";
+    if (lower.includes("schema") || ext === "prisma") return "schema";
+    if (["tsx","jsx"].includes(ext)) return "component";
+    if (["ts","js"].includes(ext)) return "component";
+    if (["py","php","rb","go","rs"].includes(ext)) return "component";
+    if (["sql"].includes(ext)) return "sql";
+    return "unknown";
   }
 }
+
+export const fileScanner = new FileScanner();
