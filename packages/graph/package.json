@@ -1,0 +1,28 @@
+{
+  "name": "@project-brain/graph",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -w",
+    "lint": "eslint src/"
+  },
+  "dependencies": {
+    "@project-brain/types": "*",
+    "@project-brain/shared": "*",
+    "fs-extra": "^11.2.0",
+    "zod": "^3.22.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/fs-extra": "^11.0.4"
+  }
+}
