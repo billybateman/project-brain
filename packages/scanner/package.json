@@ -16,14 +16,15 @@
     "lint": "eslint src/"
   },
   "dependencies": {
-    "@project-brain/types": "*",
     "@project-brain/shared": "*",
-    "glob": "^10.3.0",
+    "@project-brain/types": "*",
     "fs-extra": "^11.2.0",
+    "glob": "^10.3.0",
+    "typescript": "^5.9.3",
     "zod": "^3.22.0"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
-    "@types/fs-extra": "^11.0.4"
+    "@types/fs-extra": "^11.0.4",
+    "@types/node": "^20.0.0"
   }
 }
