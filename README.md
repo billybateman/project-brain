@@ -1,33 +1,43 @@
 # Project Brain
 
-Project Brain is an open-source repository intelligence platform designed to make AI coding agents dramatically more effective.
+**Persistent repository intelligence for AI coding agents.**
 
-Modern AI coding tools are powerful, but they often lack deep understanding of the projects they modify. They repeatedly scan files, miss architectural relationships, overlook historical context, and frequently make changes without understanding the full impact across the system.
+Project Brain is an open-source platform that continuously analyzes your codebase to build a living knowledge graph. It tracks architecture, Git history, APIs, routes, database relationships, and features to provide AI coding agents (Claude, Cursor, Cline, etc.) with precise context before they generate code.
 
-Project Brain solves this problem by creating a persistent intelligence layer for your repository.
+## Why Project Brain?
 
-It continuously analyzes your codebase to build a living knowledge graph of:
+Modern AI coding tools are powerful, but they often lack deep understanding of the projects they modify. They repeatedly scan files, miss architectural relationships, and overlook historical context.
 
-* Features
-* Routes
-* APIs
-* Services
-* Components
-* Database schemas
-* Table relationships
-* Tests
-* Dependencies
-* Git commits
-* Pull requests
-* Architecture patterns
-* Change history
+Project Brain solves this by providing a **persistent memory layer** for your repository.
 
-When a developer requests a change, Project Brain identifies exactly which files, APIs, database tables, tests, and related components are involved before context is sent to an AI coding model.
+## Core Features
 
-The result is more accurate code generation, fewer unintended changes, lower token usage, faster development cycles, and significantly better architectural consistency.
+- **Knowledge Graph**: Automatically maps relationships between Routes, APIs, Components, and Database Tables.
+- **Git Intelligence**: Tracks who changed what, when, and most importantly, *why*.
+- **Agent Instructions**: Generates optimized rule files (`CLAUDE.md`, `AGENTS.md`, `.clinerules`) automatically.
+- **Context Engine**: Maps natural language requests (e.g., "Add MFA") to the specific files and entities involved.
+- **MCP Server**: Provides a standard interface for AI models to query your codebase intelligence directly.
 
-Project Brain works alongside existing AI coding tools including Claude Code, Codex, Cline, Roo Code, Cursor, Windsurf, Gemini CLI, Aider, and future AI development platforms.
+## Quick Start
 
-Our goal is simple:
+```bash
+npx project-brain init
+```
 
-**Give every AI coding agent a persistent memory and deep understanding of the codebase it is working on.**
+This single command will detect your framework, set up the intelligence directory, and perform your first repository scan.
+
+## Documentation
+
+- [Installation Guide](docs/INSTALLATION.md)
+- [Usage Guide](docs/USAGE.md)
+- [Developer Guide](docs/DEVELOPER_GUIDE.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Marketing & Strategy](docs/MARKETING.md)
+
+## Vision
+
+Project Brain is the missing memory layer for AI-assisted development. Our goal is to transform every repository into a living knowledge system, allowing any AI model to work with the context of a senior engineer who knows the codebase inside and out.
+
+## License
+
+MIT
