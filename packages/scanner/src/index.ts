@@ -5,6 +5,7 @@ import { DbScanResult } from "./scanners/db-scanner";
 import { ComponentScanResult } from "./scanners/component-scanner";
 import { TestScanResult } from "./scanners/test-scanner";
 import { DependencyScanResult } from "./scanners/dependency-scanner";
+import { ServiceScanResult } from "./scanners/service-scanner";
 
 export { FileScanner, fileScanner, FileScanResult } from "./scanners/file-scanner";
 export { RouteScanner, routeScanner, RouteScanResult } from "./scanners/route-scanner";
@@ -13,6 +14,7 @@ export { DbScanner, dbScanner, DbScanResult } from "./scanners/db-scanner";
 export { ComponentScanner, componentScanner, ComponentScanResult } from "./scanners/component-scanner";
 export { TestScanner, testScanner, TestScanResult } from "./scanners/test-scanner";
 export { DependencyScanner, dependencyScanner, DependencyScanResult } from "./scanners/dependency-scanner";
+export { ServiceScanner, serviceScanner, ServiceScanResult } from "./scanners/service-scanner";
 
 export interface ScanResult {
   files: Record<string, { path: string; type: string; extension: string; size: number }>;
@@ -22,6 +24,7 @@ export interface ScanResult {
   components: ComponentScanResult["components"];
   tests: TestScanResult["tests"];
   dependencies: DependencyScanResult["dependencies"];
+  services: ServiceScanResult["services"];
   framework?: string;
   language?: string;
 }
@@ -35,25 +38,31 @@ export class Scanner {
     const componentScanner = new (await import("./scanners/component-scanner")).ComponentScanner();
     const testScanner = new (await import("./scanners/test-scanner")).TestScanner();
     const dependencyScanner = new (await import("./scanners/dependency-scanner")).DependencyScanner();
+    const serviceScanner = new (await import("./scanners/service-scanner")).ServiceScanner();
 
-    const { paths: filePaths } = await fileScanner.scan(projectRoot);
-    const [routes, apis, components, tests, database, dependencies] = await Promise.all([
+    const { paths: filePaths, files: filesMap } = await fileScanner.scan(projectRoot);
+    const [routes, apis, components, tests, database, dependencies, services] = await Promise.all([
       routeScanner.scan(projectRoot, filePaths),
       apiScanner.scan(projectRoot, filePaths),
       componentScanner.scan(projectRoot, filePaths),
       testScanner.scan(projectRoot, filePaths),
       dbScanner.scan(projectRoot, filePaths),
       dependencyScanner.scan(projectRoot),
+      serviceScanner.scan(projectRoot, filePaths),
     ]);
 
+    const files: Record<string, any> = {};
+    filesMap.forEach((v, k) => { files[k] = v; });
+
     return {
-      files: {},
+      files,
       routes: routes.routes,
       apis: apis.apis,
       database: database.tables,
       components: components.components,
       tests: tests.tests,
       dependencies: dependencies.dependencies,
+      services: services.services,
     };
   }
 }
