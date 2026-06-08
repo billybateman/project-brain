@@ -10,6 +10,9 @@ import { updateCommand } from "./commands/update";
 import { explainCommand } from "./commands/explain";
 import { snapshotsCommand } from "./commands/snapshots";
 import { simulateCommand } from "./commands/simulate";
+import { graphCommand } from "./commands/graph";
+import { driftCommand } from "./commands/drift";
+import { uninstallCommand } from "./commands/uninstall";
 
 const program = new Command();
 
@@ -75,5 +78,21 @@ program
   .command("simulate <query>")
   .description("Simulate the AI context for a given query")
   .action(simulateCommand);
+
+program
+  .command("graph")
+  .description("Generate relationship graph in Mermaid format")
+  .option("-o, --output <path>", "Save output to file")
+  .action(graphCommand);
+
+program
+  .command("drift")
+  .description("Detect schema drift between current state and latest snapshot")
+  .action(driftCommand);
+
+program
+  .command("uninstall")
+  .description("Remove Project Brain from the repository")
+  .action(uninstallCommand);
 
 program.parse();

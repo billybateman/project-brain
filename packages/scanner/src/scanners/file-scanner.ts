@@ -1,9 +1,10 @@
 import fs from "fs-extra";
 import path from "path";
+import * as ts from "typescript";
 
 export interface FileScanResult {
   paths: string[];
-  files: Map<string, { path: string; type: string; extension: string; size: number }>;
+  files: Map<string, { path: string; type: string; extension: string; size: number; imports: string[]; exports: string[] }>;
 }
 
 export class FileScanner {
@@ -12,27 +13,48 @@ export class FileScanner {
   async scan(projectRoot: string): Promise<FileScanResult> {
     this.scannedCount = 0;
     await fs.ensureDir(projectRoot);
-    const files = new Map<string, { path: string; type: string; extension: string; size: number }>();
+    const files = new Map<string, any>();
 
     const walk = async (dir: string): Promise<void> => {
       let entries: fs.Dirent[];
       try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
       for (const entry of entries) {
         if (entry.name.startsWith(".") && entry.name !== ".env") continue;
-        if (["node_modules","dist","build",".next",".git","vendor","__pycache__",".venv","target","coverage"].includes(entry.name)) continue;
+        if (["node_modules","dist","build",".next",".git",".project-brain","vendor","__pycache__",".venv","target","coverage"].includes(entry.name)) continue;
         const fullPath = path.join(dir, entry.name);
         if (entry.isDirectory()) { await walk(fullPath); }
         else if (entry.isFile()) {
           this.scannedCount++;
           const stat = await fs.stat(fullPath);
           const ext = path.extname(entry.name).slice(1).toLowerCase();
-          files.set(fullPath, { path: fullPath, type: this.detectType(entry.name, ext, fullPath), extension: ext, size: stat.size });
+          const info: any = { path: fullPath, type: this.detectType(entry.name, ext, fullPath), extension: ext, size: stat.size, imports: [], exports: [] };
+
+          if (["ts", "tsx", "js", "jsx"].includes(ext)) {
+             try {
+                const content = await fs.readFile(fullPath, "utf-8");
+                const sourceFile = ts.createSourceFile(fullPath, content, ts.ScriptTarget.Latest, true);
+                this.extractImportsExports(sourceFile, info);
+             } catch { /* skip */ }
+          }
+          files.set(fullPath, info);
         }
       }
     };
 
     await walk(projectRoot);
     return { paths: Array.from(files.keys()), files };
+  }
+
+  private extractImportsExports(sourceFile: ts.SourceFile, info: any) {
+    ts.forEachChild(sourceFile, node => {
+      if (ts.isImportDeclaration(node)) {
+        const moduleSpecifier = node.moduleSpecifier.getText(sourceFile).replace(/['"]/g, "");
+        info.imports.push(moduleSpecifier);
+      }
+      if (ts.isExportDeclaration(node) || ts.isExportAssignment(node)) {
+        info.exports.push("default"); // simplified
+      }
+    });
   }
 
   private detectType(filename: string, ext: string, fullPath: string): string {
