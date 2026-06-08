@@ -15,22 +15,23 @@ export class PhpScanner {
 
         // Laravel style: Route::get('/...', ...)
         const laravelRegex = /Route::(get|post|put|patch|delete|any)\s*\(\s*['"]([^'"]+)['"]/gi;
-        let match;
-        while ((match = laravelRegex.exec(content)) !== null) {
+        let lMatch: RegExpExecArray | null;
+        while ((lMatch = laravelRegex.exec(content)) !== null) {
           routes.push({
-            route: match[2],
-            method: match[1].toUpperCase(),
+            route: lMatch[2],
+            method: lMatch[1].toUpperCase(),
             file: f,
           });
         }
 
         // Symfony style: #[Route('/...', methods: ['GET'])]
         const symfonyRegex = /#\[Route\s*\(\s*['"]([^'"]+)['"](?:.*methods:\s*\[([^\]]+)\])?/gi;
-        while ((match = symfonyRegex.exec(content)) !== null) {
-          const methods = match[2] ? match[2].replace(/['"\s]/g, "").split(",") : ["GET"];
+        let sMatch: RegExpExecArray | null;
+        while ((sMatch = symfonyRegex.exec(content)) !== null) {
+          const methods = sMatch[2] ? sMatch[2].replace(/['"\s]/g, "").split(",") : ["GET"];
           methods.forEach(method => {
             routes.push({
-              route: match[1],
+              route: sMatch![1],
               method: method.toUpperCase(),
               file: f,
             });

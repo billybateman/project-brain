@@ -25,7 +25,7 @@ export async function scanCommand(_options: ScanOptions = {}): Promise<void> {
   const builder = new KnowledgeGraphBuilder();
   const filesMap = new Map<string, { path: string; type: string; extension: string; size: number }>();
   for (const file of Object.keys(scanResult.files)) filesMap.set(file, { path: file, ...(scanResult.files as any)[file] });
-  const graph = await builder.build(filesMap, scanResult.routes, scanResult.apis, scanResult.database, scanResult.components, scanResult.tests, config);
+  const graph = await builder.build(filesMap, scanResult.routes, scanResult.apis, scanResult.database, scanResult.components, scanResult.tests, scanResult.services, config);
 
   let gitResult;
   try {

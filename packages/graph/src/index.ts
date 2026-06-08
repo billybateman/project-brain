@@ -11,22 +11,24 @@ export class KnowledgeGraphBuilder {
     database: any[],
     components: any[],
     tests: any[],
+    services: any[],
     config: any
   ): Promise<KnowledgeGraph> {
-    const features = this.buildFeatureGraph(scannedFiles, routes, apis, database, components, tests);
-    const relationships = this.buildRelationships(routes, apis, database, components, tests);
+    const features = this.buildFeatureGraph(scannedFiles, routes, apis, database, components, tests, services);
+    const relationships = this.buildRelationships(routes, apis, database, components, tests, services);
+
     const featureNodes: FeatureNode[] = Array.from(features.values()).map(f => ({
-      id: f.name,
+      id: f.name.toLowerCase().replace(/\s+/g, "-"),
       name: f.name,
-      description: `${f.routes.length} routes, ${f.apis.length} APIs, ${f.tables.length} tables`,
-      routes: f.routes,
-      pages: f.pages,
-      apis: f.apis,
-      services: f.services,
-      tables: f.tables,
-      tests: f.tests,
-      components: f.components,
-      controllers: f.controllers,
+      description: f.description || `${f.routes.length} routes, ${f.apis.length} APIs, ${f.tables.length} tables`,
+      routes: Array.from(new Set(f.routes)),
+      pages: Array.from(new Set(f.pages)),
+      apis: Array.from(new Set(f.apis)),
+      services: Array.from(new Set(f.services)),
+      tables: Array.from(new Set(f.tables)),
+      tests: Array.from(new Set(f.tests)),
+      components: Array.from(new Set(f.components)),
+      controllers: Array.from(new Set(f.controllers)),
       folder: f.folder,
       status: "active" as const,
     }));
@@ -50,7 +52,8 @@ export class KnowledgeGraphBuilder {
     apis: any[],
     database: any[],
     components: any[],
-    tests: any[]
+    tests: any[],
+    services: any[]
   ): Map<string, any> {
     const features = new Map<string, any>();
 
@@ -85,56 +88,100 @@ export class KnowledgeGraphBuilder {
 
     for (const [filepath] of scannedFiles) {
       const feature = getFeatureName(filepath);
-      if (!features.has(feature)) features.set(feature, { name: feature, folder: getFolder(filepath), routes: [], apis: [], pages: [], services: [], tables: [], tests: [], components: [], controllers: [] });
+      if (!features.has(feature)) {
+        features.set(feature, {
+          name: feature,
+          folder: getFolder(filepath),
+          routes: [], apis: [], pages: [], services: [], tables: [], tests: [], components: [], controllers: []
+        });
+      }
     }
 
-    for (const r of routes) {
-      const feature = getFeatureName(r.file);
-      if (features.has(feature)) features.get(feature).routes.push(r.route);
-    }
+    routes.forEach(r => {
+      const f = getFeatureName(r.file);
+      if (features.has(f)) features.get(f).routes.push(r.route);
+    });
 
-    for (const a of apis) {
-      const feature = "API";
-      if (!features.has(feature)) features.set(feature, { name: feature, folder: "api", routes: [], apis: [], pages: [], services: [], tables: [], tests: [], components: [], controllers: [] });
-      features.get(feature).apis.push(a.endpoint);
-      if (a.controller) features.get(feature).controllers.push(a.controller);
-    }
+    apis.forEach(a => {
+      const f = getFeatureName(a.file);
+      if (features.has(f)) {
+        features.get(f).apis.push(a.endpoint);
+        if (a.controller) features.get(f).controllers.push(a.controller);
+      }
+    });
 
-    for (const t of database) {
-      const feature = "Database";
-      if (!features.has(feature)) features.set(feature, { name: feature, folder: "database", routes: [], apis: [], pages: [], services: [], tables: [], tests: [], components: [], controllers: [] });
-      features.get(feature).tables.push(t.table);
-    }
+    database.forEach(t => {
+      const f = "Database";
+      if (!features.has(f)) {
+         features.set(f, { name: f, folder: "database", routes: [], apis: [], pages: [], services: [], tables: [], tests: [], components: [], controllers: [] });
+      }
+      features.get(f).tables.push(t.table);
+    });
 
-    for (const c of components) {
-      const feature = getFeatureName(c.file);
-      if (features.has(feature)) features.get(feature).components.push(c.name);
-    }
+    services.forEach(s => {
+      const f = getFeatureName(s.file);
+      if (features.has(f)) features.get(f).services.push(s.name);
+    });
 
-    for (const t of tests) {
-      const feature = getFeatureName(t.file);
-      if (features.has(feature)) features.get(feature).tests.push(t.file);
-    }
+    components.forEach(c => {
+      const f = getFeatureName(c.file);
+      if (features.has(f)) features.get(f).components.push(c.name);
+    });
+
+    tests.forEach(t => {
+      const f = getFeatureName(t.file);
+      if (features.has(f)) features.get(f).tests.push(t.file);
+    });
 
     return features;
   }
 
-  buildRelationships(routes: any[], apis: any[], database: any[], components: any[], tests: any[]): any[] {
+  buildRelationships(
+    routes: any[],
+    apis: any[],
+    database: any[],
+    components: any[],
+    tests: any[],
+    services: any[]
+  ): any[] {
     const relationships: any[] = [];
-    for (const r of routes) {
-      if (r.controller) relationships.push({ from: `route:${r.route}`, to: `controller:${r.controller}`, type: "implements" as const });
-    }
-    for (const a of apis) {
-      if (a.controller) relationships.push({ from: `api:${a.endpoint}`, to: `controller:${a.controller}`, type: "implements" as const });
-      if (a.endpoint) {
-        for (const t of database) {
-          if (a.endpoint.toLowerCase().includes(t.table.toLowerCase())) relationships.push({ from: `api:${a.endpoint}`, to: `table:${t.table}`, type: "references" as const });
+
+    routes.forEach(r => {
+      if (r.controller) relationships.push({ from: `route:${r.route}`, to: `controller:${r.controller}`, type: "implements" });
+    });
+
+    apis.forEach(a => {
+      if (a.controller) relationships.push({ from: `api:${a.endpoint}`, to: `controller:${a.controller}`, type: "implements" });
+
+      database.forEach(t => {
+        if (a.endpoint.toLowerCase().includes(t.table.toLowerCase())) {
+          relationships.push({ from: `api:${a.endpoint}`, to: `table:${t.table}`, type: "references" });
         }
-      }
-    }
-    for (const c of components) {
-      relationships.push({ from: `component:${c.name}`, to: `file:${c.file}`, type: "contains" as const });
-    }
+      });
+
+      services.forEach(s => {
+        if (a.controller && s.name.toLowerCase().includes(a.controller.toLowerCase().replace("controller", ""))) {
+          relationships.push({ from: `api:${a.endpoint}`, to: `service:${s.name}`, type: "calls" });
+        }
+      });
+    });
+
+    services.forEach(s => {
+      s.dependencies?.forEach((dep: string) => {
+        if (dep.toLowerCase().includes("service")) {
+          relationships.push({ from: `service:${s.name}`, to: `service:${dep}`, type: "calls" });
+        }
+        database.forEach(t => {
+           if (dep.toLowerCase().includes(t.table.toLowerCase()) || dep === "PrismaClient") {
+             relationships.push({ from: `service:${s.name}`, to: `table:${t.table}`, type: "uses" });
+           }
+        });
+      });
+    });
+
+    components.forEach(c => relationships.push({ from: `component:${c.name}`, to: `file:${c.file}`, type: "contains" }));
+    services.forEach(s => relationships.push({ from: `service:${s.name}`, to: `file:${s.file}`, type: "contains" }));
+
     return relationships;
   }
 

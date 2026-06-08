@@ -103,7 +103,7 @@ export class ProjectBrainInstaller {
 
     const scanResult = await scanner.scan(this.projectRoot);
     const { paths: filePaths } = await (await import("@project-brain/scanner")).fileScanner.scan(this.projectRoot);
-    const graph = await graphBuilder.build(new Map(Object.entries(scanResult.files)), scanResult.routes, scanResult.apis, scanResult.database, scanResult.components, scanResult.tests, this.config);
+    const graph = await graphBuilder.build(new Map(Object.entries(scanResult.files)), scanResult.routes, scanResult.apis, scanResult.database, scanResult.components, scanResult.tests, scanResult.services, this.config);
 
     const history: any = {};
     try {
