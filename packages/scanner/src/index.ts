@@ -6,19 +6,23 @@ import { ComponentScanResult } from "./scanners/component-scanner";
 import { TestScanResult } from "./scanners/test-scanner";
 import { DependencyScanResult } from "./scanners/dependency-scanner";
 import { ServiceScanResult } from "./scanners/service-scanner";
-import { PythonScanner } from "./scanners/python-scanner";
-import { PhpScanner } from "./scanners/php-scanner";
+import { PythonScanResult } from "./scanners/python-scanner";
+import { PhpScanResult } from "./scanners/php-scanner";
+import { UtilityScanResult } from "./scanners/utility-scanner";
+import { HookScanResult } from "./scanners/hook-scanner";
 
-export { FileScanner, fileScanner, FileScanResult } from "./scanners/file-scanner";
-export { RouteScanner, routeScanner, RouteScanResult } from "./scanners/route-scanner";
-export { ApiScanner, apiScanner, ApiScanResult } from "./scanners/api-scanner";
-export { DbScanner, dbScanner, DbScanResult } from "./scanners/db-scanner";
-export { ComponentScanner, componentScanner, ComponentScanResult } from "./scanners/component-scanner";
-export { TestScanner, testScanner, TestScanResult } from "./scanners/test-scanner";
-export { DependencyScanner, dependencyScanner, DependencyScanResult } from "./scanners/dependency-scanner";
-export { ServiceScanner, serviceScanner, ServiceScanResult } from "./scanners/service-scanner";
-export { PythonScanner, pythonScanner } from "./scanners/python-scanner";
-export { PhpScanner, phpScanner } from "./scanners/php-scanner";
+export * from "./scanners/file-scanner";
+export * from "./scanners/route-scanner";
+export * from "./scanners/api-scanner";
+export * from "./scanners/db-scanner";
+export * from "./scanners/component-scanner";
+export * from "./scanners/test-scanner";
+export * from "./scanners/dependency-scanner";
+export * from "./scanners/service-scanner";
+export * from "./scanners/python-scanner";
+export * from "./scanners/php-scanner";
+export * from "./scanners/utility-scanner";
+export * from "./scanners/hook-scanner";
 
 export interface ScanResult {
   files: Record<string, { path: string; type: string; extension: string; size: number }>;
@@ -29,6 +33,8 @@ export interface ScanResult {
   tests: TestScanResult["tests"];
   dependencies: DependencyScanResult["dependencies"];
   services: ServiceScanResult["services"];
+  utilities: UtilityScanResult["utilities"];
+  hooks: HookScanResult["hooks"];
   framework?: string;
   language?: string;
 }
@@ -45,9 +51,11 @@ export class Scanner {
     const serviceScanner = new (await import("./scanners/service-scanner")).ServiceScanner();
     const pythonScanner = new (await import("./scanners/python-scanner")).PythonScanner();
     const phpScanner = new (await import("./scanners/php-scanner")).PhpScanner();
+    const utilityScanner = new (await import("./scanners/utility-scanner")).UtilityScanner();
+    const hookScanner = new (await import("./scanners/hook-scanner")).HookScanner();
 
     const { paths: filePaths, files: filesMap } = await fileScanner.scan(projectRoot);
-    const [routes, apis, components, tests, database, dependencies, services, pyRoutes, phpRoutes] = await Promise.all([
+    const [routes, apis, components, tests, database, dependencies, services, pyRoutes, phpRoutes, utilities, hooks] = await Promise.all([
       routeScanner.scan(projectRoot, filePaths),
       apiScanner.scan(projectRoot, filePaths),
       componentScanner.scan(projectRoot, filePaths),
@@ -57,12 +65,13 @@ export class Scanner {
       serviceScanner.scan(projectRoot, filePaths),
       pythonScanner.scan(projectRoot, filePaths),
       phpScanner.scan(projectRoot, filePaths),
+      utilityScanner.scan(projectRoot, filePaths),
+      hookScanner.scan(projectRoot, filePaths),
     ]);
 
     const files: Record<string, any> = {};
     filesMap.forEach((v, k) => { files[k] = v; });
 
-    // Merge multi-language routes into the main routes result
     const mergedRoutes = [
       ...routes.routes,
       ...pyRoutes.routes.map(r => ({ ...r, path: r.file, framework: "python" })),
@@ -78,6 +87,8 @@ export class Scanner {
       tests: tests.tests,
       dependencies: dependencies.dependencies,
       services: services.services,
+      utilities: utilities.utilities,
+      hooks: hooks.hooks,
     };
   }
 }

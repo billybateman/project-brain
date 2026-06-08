@@ -19,24 +19,27 @@
     "lint": "eslint src/"
   },
   "dependencies": {
-    "@project-brain/types": "*",
-    "@project-brain/shared": "*",
-    "@project-brain/scanner": "*",
-    "@project-brain/graph": "*",
-    "@project-brain/git-intelligence": "*",
     "@project-brain/context-builder": "*",
-    "@project-brain/instructions": "*",
+    "@project-brain/git-intelligence": "*",
+    "@project-brain/graph": "*",
     "@project-brain/hooks": "*",
     "@project-brain/installer": "*",
+    "@project-brain/instructions": "*",
     "@project-brain/parser": "*",
+    "@project-brain/scanner": "*",
+    "@project-brain/shared": "*",
+    "@project-brain/types": "*",
+    "chalk": "^4.1.2",
     "chokidar": "^3.6.0",
     "commander": "^11.1.0",
     "fs-extra": "^11.2.0",
+    "inquirer": "^8.2.6",
     "zod": "^3.22.0"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
+    "@types/chokidar": "^2.1.3",
     "@types/fs-extra": "^11.0.4",
-    "@types/chokidar": "^2.1.3"
+    "@types/inquirer": "^8.2.5",
+    "@types/node": "^20.0.0"
   }
 }
