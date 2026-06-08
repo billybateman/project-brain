@@ -12,6 +12,7 @@ import { UtilityScanResult } from "./scanners/utility-scanner";
 import { HookScanResult } from "./scanners/hook-scanner";
 import { GoScanResult } from "./scanners/go-scanner";
 import { RustScanResult } from "./scanners/rust-scanner";
+import { GenericScanResult } from "./scanners/generic-scanner";
 
 export * from "./scanners/file-scanner";
 export * from "./scanners/route-scanner";
@@ -27,6 +28,7 @@ export * from "./scanners/utility-scanner";
 export * from "./scanners/hook-scanner";
 export * from "./scanners/go-scanner";
 export * from "./scanners/rust-scanner";
+export * from "./scanners/generic-scanner";
 
 export interface ScanResult {
   files: Record<string, { path: string; type: string; extension: string; size: number }>;
@@ -39,6 +41,7 @@ export interface ScanResult {
   services: ServiceScanResult["services"];
   utilities: UtilityScanResult["utilities"];
   hooks: HookScanResult["hooks"];
+  generic: GenericScanResult["entities"];
   framework?: string;
   language?: string;
 }
@@ -59,9 +62,10 @@ export class Scanner {
     const hookScanner = new (await import("./scanners/hook-scanner")).HookScanner();
     const goScanner = new (await import("./scanners/go-scanner")).GoScanner();
     const rustScanner = new (await import("./scanners/rust-scanner")).RustScanner();
+    const genericScanner = new (await import("./scanners/generic-scanner")).GenericScanner();
 
     const { paths: filePaths, files: filesMap } = await fileScanner.scan(projectRoot);
-    const [routes, apis, components, tests, database, dependencies, services, pyRoutes, phpRoutes, utilities, hooks, goRoutes, rustRoutes] = await Promise.all([
+    const [routes, apis, components, tests, database, dependencies, services, pyRoutes, phpRoutes, utilities, hooks, goRoutes, rustRoutes, generic] = await Promise.all([
       routeScanner.scan(projectRoot, filePaths),
       apiScanner.scan(projectRoot, filePaths),
       componentScanner.scan(projectRoot, filePaths),
@@ -75,6 +79,7 @@ export class Scanner {
       hookScanner.scan(projectRoot, filePaths),
       goScanner.scan(projectRoot, filePaths),
       rustScanner.scan(projectRoot, filePaths),
+      genericScanner.scan(projectRoot, filePaths),
     ]);
 
     const files: Record<string, any> = {};
@@ -88,6 +93,15 @@ export class Scanner {
       ...rustRoutes.routes.map(r => ({ ...r, path: r.file, framework: "rust" })),
     ];
 
+    // Detect framework
+    let detectedFramework = "web application";
+    if (files["package.json"]) {
+       const deps = dependencies.dependencies.map(d => d.name);
+       if (deps.includes("next")) detectedFramework = "Next.js";
+       else if (deps.includes("express")) detectedFramework = "Express";
+       else if (deps.includes("@nestjs/core")) detectedFramework = "NestJS";
+    }
+
     return {
       files,
       routes: mergedRoutes,
@@ -99,6 +113,8 @@ export class Scanner {
       services: services.services,
       utilities: utilities.utilities,
       hooks: hooks.hooks,
+      generic: generic.entities,
+      framework: detectedFramework
     };
   }
 }

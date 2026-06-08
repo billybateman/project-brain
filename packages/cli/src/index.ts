@@ -13,6 +13,7 @@ import { simulateCommand } from "./commands/simulate";
 import { graphCommand } from "./commands/graph";
 import { driftCommand } from "./commands/drift";
 import { uninstallCommand } from "./commands/uninstall";
+import { lintCommand } from "./commands/lint";
 
 const program = new Command();
 
@@ -94,5 +95,10 @@ program
   .command("uninstall")
   .description("Remove Project Brain from the repository")
   .action(uninstallCommand);
+
+program
+  .command("lint")
+  .description("Lint the repository architecture for issues")
+  .action(lintCommand);
 
 program.parse();
