@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import { Command } from "commander";
-import { initCommand, InitOptions } from "./commands/init";
-import { scanCommand, ScanOptions } from "./commands/scan";
-import { updateCommand } from "./commands/update";
+import { initCommand } from "./commands/init";
+import { scanCommand } from "./commands/scan";
+import { statusCommand } from "./commands/status";
 import { watchCommand } from "./commands/watch";
 import { doctorCommand } from "./commands/doctor";
-import { statusCommand } from "./commands/status";
-import { contextCommand, ContextOptions } from "./commands/context";
+import { contextCommand } from "./commands/context";
+import { updateCommand } from "./commands/update";
+import { explainCommand } from "./commands/explain";
 
 const program = new Command();
 
@@ -17,77 +18,48 @@ program
 
 program
   .command("init")
-  .description("Initialize Project Brain in current repository")
-  .option("--force", "Force reinitialization")
-  .option("--skip-hooks", "Skip git hooks installation")
-  .option("--skip-instructions", "Skip agent instructions generation")
-  .action((options: InitOptions) => {
-    initCommand(options).catch(err => {
-      console.error("Init failed:", err);
-      process.exit(1);
-    });
-  });
+  .description("Initialize Project Brain in the current repository")
+  .option("-f, --force", "Force reinitialization")
+  .option("-i, --interactive", "Run interactive setup", false)
+  .action(initCommand);
 
 program
   .command("scan")
-  .description("Scan repository and update knowledge graph")
-  .option("--json", "Output results as JSON")
-  .action((options: ScanOptions) => {
-    scanCommand(options).catch(err => {
-      console.error("Scan failed:", err);
-      process.exit(1);
-    });
-  });
+  .description("Perform a full repository scan")
+  .option("-o, --output <path>", "Output file path")
+  .option("--json", "Output results in JSON format")
+  .option("--sqlite", "Persist results to SQLite", false)
+  .action(scanCommand);
 
 program
-  .command("update")
-  .description("Update knowledge graph with recent changes")
-  .action(() => {
-    updateCommand().catch(err => {
-      console.error("Update failed:", err);
-      process.exit(1);
-    });
-  });
+  .command("status")
+  .description("Show current repository intelligence status")
+  .action(statusCommand);
 
 program
   .command("watch")
   .description("Watch for file changes and update knowledge graph")
-  .action(() => {
-    watchCommand().catch(err => {
-      console.error("Watch failed:", err);
-      process.exit(1);
-    });
-  });
+  .action(watchCommand);
 
 program
   .command("doctor")
-  .description("Check health of Project Brain installation")
-  .action(() => {
-    doctorCommand().catch(err => {
-      console.error("Doctor failed:", err);
-      process.exit(1);
-    });
-  });
-
-program
-  .command("status")
-  .description("Show knowledge graph statistics")
-  .action(() => {
-    statusCommand().catch(err => {
-      console.error("Status failed:", err);
-      process.exit(1);
-    });
-  });
+  .description("Check project health and configuration")
+  .action(doctorCommand);
 
 program
   .command("context <query>")
-  .description("Build context for a query")
-  .option("--json", "Output as JSON")
-  .action((query: string, options: ContextOptions) => {
-    contextCommand(query, options).catch(err => {
-      console.error("Context failed:", err);
-      process.exit(1);
-    });
-  });
+  .description("Get AI context for a specific query")
+  .option("--json", "Output context in JSON format")
+  .action(contextCommand);
+
+program
+  .command("update")
+  .description("Manually update knowledge graph and history")
+  .action(updateCommand);
+
+program
+  .command("explain [target]")
+  .description("Explain project architecture or a specific feature")
+  .action(explainCommand);
 
 program.parse();
