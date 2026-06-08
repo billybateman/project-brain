@@ -8,6 +8,8 @@ import { doctorCommand } from "./commands/doctor";
 import { contextCommand } from "./commands/context";
 import { updateCommand } from "./commands/update";
 import { explainCommand } from "./commands/explain";
+import { snapshotsCommand } from "./commands/snapshots";
+import { simulateCommand } from "./commands/simulate";
 
 const program = new Command();
 
@@ -55,11 +57,23 @@ program
 program
   .command("update")
   .description("Manually update knowledge graph and history")
+  .option("--force", "Force clean re-scan", false)
   .action(updateCommand);
 
 program
   .command("explain [target]")
   .description("Explain project architecture or a specific feature")
   .action(explainCommand);
+
+program
+  .command("snapshots")
+  .description("Manage architectural snapshots")
+  .option("-l, --list", "List all snapshots")
+  .action(snapshotsCommand);
+
+program
+  .command("simulate <query>")
+  .description("Simulate the AI context for a given query")
+  .action(simulateCommand);
 
 program.parse();

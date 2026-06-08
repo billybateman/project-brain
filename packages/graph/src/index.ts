@@ -185,6 +185,41 @@ export class KnowledgeGraphBuilder {
     return relationships;
   }
 
+  detectSchemaDrift(current: KnowledgeGraph, previous: KnowledgeGraph): any[] {
+    const drift: any[] = [];
+    const prevTables = new Map(previous.database.map(t => [t.table, t]));
+
+    current.database.forEach(currTable => {
+      const prevTable = prevTables.get(currTable.table);
+      if (!prevTable) {
+        drift.push({ type: "table-added", table: currTable.table });
+      } else {
+        const prevCols = new Set((prevTable.columns || []).map(c => c.name));
+        (currTable.columns || []).forEach(currCol => {
+          if (!prevCols.has(currCol.name)) {
+            drift.push({ type: "column-added", table: currTable.table, column: currCol.name });
+          }
+        });
+      }
+    });
+
+    prevTables.forEach((prevTable, tableName) => {
+      if (!current.database.find(t => t.table === tableName)) {
+        drift.push({ type: "table-removed", table: tableName });
+      }
+    });
+
+    return drift;
+  }
+
+  generateMermaid(graph: KnowledgeGraph): string {
+    let mermaid = "graph TD\n";
+    graph.relationships.forEach(rel => {
+      mermaid += `  ${rel.from.replace(/[:/]/g, "_")} -->|${rel.type}| ${rel.to.replace(/[:/]/g, "_")}\n`;
+    });
+    return mermaid;
+  }
+
   merge(existing: any, updated: any): any {
     return { ...existing, ...updated, generatedAt: new Date().toISOString() };
   }
