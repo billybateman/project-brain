@@ -27,11 +27,24 @@ export class ContextBuilder {
     this.history = history;
   }
 
-  detectIntent(query: string): any {
+  detectIntent(query: string): ParsedIntent {
     return detectIntentRaw(query);
   }
 
-  resolveFeature(intent: any): any[] { return resolveFeature(intent, this.graph as any); }
+  resolveFeature(intent: ParsedIntent): any[] {
+    const matched = resolveFeature(intent, this.graph as any);
+
+    // Fallback: search for keywords in graph if intent resolver misses
+    if (matched.length === 0) {
+      const keywords = intent.keywords;
+      const found = (this.graph.features || []).filter(f =>
+        keywords.some(k => f.name.toLowerCase().includes(k))
+      );
+      return found.slice(0, 3);
+    }
+
+    return matched;
+  }
 
   resolveFiles(featureNodes: any[]): string[] {
     const files = new Set<string>();
@@ -51,7 +64,14 @@ export class ContextBuilder {
       const fn = f as any;
       (fn.routes || []).forEach((r: any) => routeSet.add(typeof r === "string" ? r : JSON.stringify(r)));
     }
-    return [...routeSet].map(s => { try { return JSON.parse(s); } catch { return { route: s }; } });
+    return [...routeSet].map(s => {
+      try {
+        const parsed = JSON.parse(s);
+        return parsed;
+      } catch {
+        return (this.graph as any).routes?.find((r: any) => r.route === s) || { route: s };
+      }
+    });
   }
 
   resolveApis(featureNodes: any[]): any[] {
@@ -60,7 +80,9 @@ export class ContextBuilder {
       const fn = f as any;
       (fn.apis || []).forEach((a: string) => apiSet.add(a));
     }
-    return [...apiSet].map(s => { try { return JSON.parse(s); } catch { return { endpoint: s }; } });
+    return [...apiSet].map(s => {
+      return (this.graph as any).apis?.find((a: any) => a.endpoint === s) || { endpoint: s };
+    });
   }
 
   resolveTables(featureNodes: any[]): any[] {
@@ -89,20 +111,27 @@ export class ContextBuilder {
     return this.history.filter((h: any) => h.message.toLowerCase().includes(featureName.toLowerCase())).slice(0, 10);
   }
 
-  async buildContext(query: string, _options: { maxHistory?: number } = {}): Promise<BuiltContext> {
+  async buildContext(query: string, options: { maxFiles?: number } = { maxFiles: 20 }): Promise<BuiltContext> {
     const intent = this.detectIntent(query);
     const featureNodes = this.resolveFeature(intent);
-    const files = this.resolveFiles(featureNodes);
+
+    let files = this.resolveFiles(featureNodes);
     const routes = this.resolveRoutes(featureNodes);
     const apis = this.resolveApis(featureNodes);
     const tables = this.resolveTables(featureNodes);
     const tests = this.resolveTests(featureNodes);
     const history = featureNodes.length > 0 ? this.resolveHistory(featureNodes[0]?.name || "") : [];
+
+    // Pruning logic: keep file list manageable
+    if (files.length > (options.maxFiles || 20)) {
+        files = files.slice(0, options.maxFiles);
+    }
+
     const relatedFiles = resolveRelatedFiles(files, this.graph as any);
 
     const context: BuiltContext = {
       query,
-      feature: (intent as any).feature || featureNodes[0]?.name,
+      feature: intent.feature || featureNodes[0]?.name,
       featureNodes,
       routes,
       apis,
@@ -111,12 +140,9 @@ export class ContextBuilder {
       tests,
       services: [],
       history,
-      relatedFiles,
-      scope: (intent as any).scope || "repository",
+      relatedFiles: relatedFiles.slice(0, 10), // Prune related files too
+      scope: intent.scope || "repository",
     };
-
-    const cacheDir = process.env.PROJECT_BRAIN_CACHE_DIR;
-    if (cacheDir) await JsonHelper.writeJson(`${cacheDir}/last-context.json`, context);
 
     return context;
   }

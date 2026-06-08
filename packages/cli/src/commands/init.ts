@@ -45,7 +45,7 @@ export async function initCommand(options: InitOptions = {}): Promise<void> {
     if (scanResult) {
       for (const route of scanResult.routes) filesMap.set(route.file, { path: route.file, type: "route", extension: "ts", size: 0 });
     }
-    graph = await builder.build(filesMap, scanResult?.routes || [], scanResult?.apis || [], scanResult?.database || [], scanResult?.components || [], scanResult?.tests || [], config);
+    graph = await builder.build(filesMap, scanResult?.routes || [], scanResult?.apis || [], scanResult?.database || [], scanResult?.components || [], scanResult?.tests || [], scanResult?.services || [], config);
   } catch (err) {
     logger.warn(`Graph build failed: ${err}`);
   }

@@ -18,11 +18,13 @@ export class MCPServer {
   private knowledgeDir: string;
   private historyDir: string;
   private brainDir: string;
+  private projectRoot: string;
 
-  constructor(brainDir: string = ".project-brain") {
+  constructor(projectRoot: string = process.cwd(), brainDir: string = ".project-brain") {
+    this.projectRoot = projectRoot;
     this.brainDir = brainDir;
-    this.knowledgeDir = path.join(brainDir, "knowledge");
-    this.historyDir = path.join(brainDir, "history");
+    this.knowledgeDir = path.join(projectRoot, brainDir, "knowledge");
+    this.historyDir = path.join(projectRoot, brainDir, "history");
   }
 
   private async loadKnowledge(): Promise<any> {
@@ -43,15 +45,19 @@ export class MCPServer {
   async handleRequest(request: MCPToolRequest): Promise<MCPToolResponse> {
     try {
       const graph = await this.loadKnowledge();
-      const history = await this.loadHistory();
+      const historyData = await this.loadHistory();
+      const history = historyData.commits || historyData;
+
       switch (request.tool) {
-        case "get_context": return { tool: "get_context", result: await this.getContext(request.params, graph) };
+        case "get_context": return { tool: "get_context", result: await this.getContext(request.params, graph, history) };
         case "get_feature": return { tool: "get_feature", result: await this.getFeature(request.params, graph) };
         case "get_route": return { tool: "get_route", result: await this.getRoute(request.params, graph) };
         case "get_api": return { tool: "get_api", result: await this.getApi(request.params, graph) };
         case "get_table": return { tool: "get_table", result: await this.getTable(request.params, graph) };
         case "get_history": return { tool: "get_history", result: this.getHistory(request.params, history) };
         case "get_related_files": return { tool: "get_related_files", result: await this.getRelatedFiles(request.params, graph) };
+        case "search_code": return { tool: "search_code", result: await this.searchCode(request.params) };
+        case "get_impact_analysis": return { tool: "get_impact_analysis", result: await this.getImpactAnalysis(request.params, graph) };
         default: return { tool: request.tool, result: null, error: `Unknown tool: ${request.tool}` };
       }
     } catch (error) {
@@ -59,25 +65,12 @@ export class MCPServer {
     }
   }
 
-  private async getContext(params: Record<string, unknown>, graph: any): Promise<Context | null> {
+  private async getContext(params: Record<string, unknown>, graph: any, history: any[]): Promise<any> {
     if (!graph) return null;
     const query = (params.query as string) || "";
-    const features = graph.features || [];
-    const matchedFeatures = features.filter((f: FeatureNode) => f.routes.length > 0 || f.apis.length > 0).slice(0, 5);
-    return {
-      query,
-      feature: matchedFeatures[0]?.name,
-      featureNodes: matchedFeatures,
-      routes: graph.routes || [],
-      apis: graph.apis || [],
-      database: graph.database || [],
-      files: [],
-      tests: [],
-      services: [],
-      history: [],
-      relatedFiles: [],
-      scope: "repository",
-    };
+    const cbModule = await import("@project-brain/context-builder");
+    const builder = new cbModule.ContextBuilder(graph, history);
+    return await builder.buildContext(query);
   }
 
   private async getFeature(params: Record<string, unknown>, graph: any): Promise<FeatureNode | null> {
@@ -104,10 +97,10 @@ export class MCPServer {
     return (graph.database || []).find((t: any) => t.table === table) || null;
   }
 
-  private getHistory(params: Record<string, unknown>, history: any): any {
+  private getHistory(params: Record<string, unknown>, history: any[]): any {
     const limit = (params.limit as number) || 20;
     const feature = (params.feature as string) || "";
-    let commits = history?.commits || [];
+    let commits = history || [];
     if (feature) commits = commits.filter((c: any) => c.message.toLowerCase().includes(feature.toLowerCase()));
     return commits.slice(0, limit);
   }
@@ -128,9 +121,38 @@ export class MCPServer {
     return Array.from(visited);
   }
 
+  private async searchCode(params: Record<string, unknown>): Promise<any[]> {
+    const query = params.query as string;
+    const results: any[] = [];
+    const walk = async (dir: string) => {
+       const entries = await fs.readdir(dir, { withFileTypes: true });
+       for (const entry of entries) {
+          const fullPath = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+             if (["node_modules", ".git", "dist", "build"].includes(entry.name)) continue;
+             await walk(fullPath);
+          } else if (entry.isFile()) {
+             const content = await fs.readFile(fullPath, "utf-8");
+             if (content.includes(query)) {
+                results.push({ file: fullPath, matches: 1 });
+             }
+          }
+       }
+    };
+    await walk(this.projectRoot);
+    return results.slice(0, 50);
+  }
+
+  private async getImpactAnalysis(params: Record<string, unknown>, graph: any): Promise<any> {
+     if (!graph) return null;
+     const target = params.target as string;
+     const impacts = (graph.relationships || []).filter((r: any) => r.to === target || r.from === target);
+     return { target, impacts };
+  }
+
   async serve(config?: { brainDir?: string }): Promise<void> {
     const brainDir = config?.brainDir || ".project-brain";
-    const server = new MCPServer(brainDir);
+    const server = new MCPServer(process.cwd(), brainDir);
 
     console.log("Project Brain MCP Server running on stdio...");
 

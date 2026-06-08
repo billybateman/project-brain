@@ -15,7 +15,7 @@ export async function updateCommand(): Promise<void> {
   const builder = new KnowledgeGraphBuilder();
   const filesMap = new Map<string, { path: string; type: string; extension: string; size: number }>();
   for (const file of Object.keys(scanResult.files)) filesMap.set(file, { path: file, ...(scanResult.files as any)[file] });
-  const graph = await builder.build(filesMap, scanResult.routes, scanResult.apis, scanResult.database, scanResult.components, scanResult.tests, config);
+  const graph = await builder.build(filesMap, scanResult.routes, scanResult.apis, scanResult.database, scanResult.components, scanResult.tests, scanResult.services, config);
   const knowledgeDir = path.join(projectRoot, config.brainDir, config.knowledgeDir);
   await fs.ensureDir(knowledgeDir);
   await fs.writeJson(path.join(knowledgeDir, "knowledge-graph.json"), graph, { spaces: 2 });

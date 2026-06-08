@@ -6,6 +6,8 @@ import { ComponentScanResult } from "./scanners/component-scanner";
 import { TestScanResult } from "./scanners/test-scanner";
 import { DependencyScanResult } from "./scanners/dependency-scanner";
 import { ServiceScanResult } from "./scanners/service-scanner";
+import { PythonScanner } from "./scanners/python-scanner";
+import { PhpScanner } from "./scanners/php-scanner";
 
 export { FileScanner, fileScanner, FileScanResult } from "./scanners/file-scanner";
 export { RouteScanner, routeScanner, RouteScanResult } from "./scanners/route-scanner";
@@ -15,6 +17,8 @@ export { ComponentScanner, componentScanner, ComponentScanResult } from "./scann
 export { TestScanner, testScanner, TestScanResult } from "./scanners/test-scanner";
 export { DependencyScanner, dependencyScanner, DependencyScanResult } from "./scanners/dependency-scanner";
 export { ServiceScanner, serviceScanner, ServiceScanResult } from "./scanners/service-scanner";
+export { PythonScanner, pythonScanner } from "./scanners/python-scanner";
+export { PhpScanner, phpScanner } from "./scanners/php-scanner";
 
 export interface ScanResult {
   files: Record<string, { path: string; type: string; extension: string; size: number }>;
@@ -39,9 +43,11 @@ export class Scanner {
     const testScanner = new (await import("./scanners/test-scanner")).TestScanner();
     const dependencyScanner = new (await import("./scanners/dependency-scanner")).DependencyScanner();
     const serviceScanner = new (await import("./scanners/service-scanner")).ServiceScanner();
+    const pythonScanner = new (await import("./scanners/python-scanner")).PythonScanner();
+    const phpScanner = new (await import("./scanners/php-scanner")).PhpScanner();
 
     const { paths: filePaths, files: filesMap } = await fileScanner.scan(projectRoot);
-    const [routes, apis, components, tests, database, dependencies, services] = await Promise.all([
+    const [routes, apis, components, tests, database, dependencies, services, pyRoutes, phpRoutes] = await Promise.all([
       routeScanner.scan(projectRoot, filePaths),
       apiScanner.scan(projectRoot, filePaths),
       componentScanner.scan(projectRoot, filePaths),
@@ -49,14 +55,23 @@ export class Scanner {
       dbScanner.scan(projectRoot, filePaths),
       dependencyScanner.scan(projectRoot),
       serviceScanner.scan(projectRoot, filePaths),
+      pythonScanner.scan(projectRoot, filePaths),
+      phpScanner.scan(projectRoot, filePaths),
     ]);
 
     const files: Record<string, any> = {};
     filesMap.forEach((v, k) => { files[k] = v; });
 
+    // Merge multi-language routes into the main routes result
+    const mergedRoutes = [
+      ...routes.routes,
+      ...pyRoutes.routes.map(r => ({ ...r, path: r.file, framework: "python" })),
+      ...phpRoutes.routes.map(r => ({ ...r, path: r.file, framework: "php" })),
+    ];
+
     return {
       files,
-      routes: routes.routes,
+      routes: mergedRoutes,
       apis: apis.apis,
       database: database.tables,
       components: components.components,
