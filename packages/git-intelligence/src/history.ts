@@ -36,6 +36,35 @@ export function buildFeatureHistory(featureName: string, commits: Commit[]): Fea
   };
 }
 
+export class ChangeAttributionEngine {
+  attributeCommitsToFeatures(commits: Commit[], features: any[]): Record<string, Commit[]> {
+    const attribution: Record<string, Commit[]> = {};
+
+    for (const feature of features) {
+      attribution[feature.id] = commits.filter(commit => {
+        // Link if commit message mentions feature name
+        if (commit.message.toLowerCase().includes(feature.name.toLowerCase())) return true;
+
+        // Link if commit changes files belonging to the feature folder
+        if (feature.folder && feature.folder !== "root") {
+          return commit.filesChanged.some(file => file.includes(`/${feature.folder}/`));
+        }
+
+        // Link if commit changes specific files listed in the feature
+        const featureFiles = [
+          ...(feature.routes || []),
+          ...(feature.apis || []),
+          ...(feature.pages || []),
+          ...(feature.services || [])
+        ];
+        return commit.filesChanged.some(file => featureFiles.includes(file));
+      });
+    }
+
+    return attribution;
+  }
+}
+
 /**
  * Extract feature history based on file patterns.
  */
