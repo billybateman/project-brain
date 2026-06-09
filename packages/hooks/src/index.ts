@@ -7,20 +7,20 @@ export interface HookConfig {
   hooks: string[];
 }
 
-const HOOK_TEMPLATES: Record<string, string> = {
+const getHookTemplate = (exec: string) => ({
   "post-commit": `#!/bin/bash
 # Project Brain - Auto-update after commit
-project-brain update 2>/dev/null || true\n`,
+${exec} update 2>/dev/null || true\n`,
   "post-merge": `#!/bin/bash
 # Project Brain - Auto-update after merge/pull
-project-brain update 2>/dev/null || true\n`,
+${exec} update 2>/dev/null || true\n`,
   "post-checkout": `#!/bin/bash
 # Project Brain - Auto-update after checkout
-project-brain update 2>/dev/null || true\n`,
+${exec} update 2>/dev/null || true\n`,
   "pre-push": `#!/bin/bash
 # Project Brain - Pre-push validation
-project-brain status 2>/dev/null || true\n`,
-};
+${exec} status 2>/dev/null || true\n`,
+});
 
 export class HookInstaller {
   private projectRoot: string;
@@ -32,18 +32,25 @@ export class HookInstaller {
   }
 
   async install(hookNames: string[] = ["post-commit", "post-merge", "post-push"]): Promise<void> {
+    if (!(await fs.pathExists(path.join(this.projectRoot, ".git")))) {
+       throw new Error("Git not initialized in this directory.");
+    }
+
     await fs.ensureDir(this.hooksDir);
+
+    // Determine the execution command
+    const hasLocalBin = await fs.pathExists(path.join(this.projectRoot, "node_modules", ".bin", "project-brain"));
+    const exec = hasLocalBin ? "npx project-brain" : "project-brain";
+
+    const templates = getHookTemplate(exec);
+
     for (const name of hookNames) {
       const hookPath = path.join(this.hooksDir, name);
-      const template = HOOK_TEMPLATES[name];
+      const template = (templates as any)[name];
       if (template) {
         await fs.writeFile(hookPath, template, { mode: 0o755 });
       }
     }
-  }
-
-  getHookTemplate(hookName: string): string {
-    return HOOK_TEMPLATES[hookName] || "";
   }
 
   async uninstall(hookNames: string[] = ["post-commit", "post-merge", "post-push"]): Promise<void> {
@@ -64,7 +71,7 @@ export class HookInstaller {
   }
 
   async list(): Promise<{ name: string; installed: boolean }[]> {
-    const allHooks = Object.keys(HOOK_TEMPLATES);
+    const allHooks = ["post-commit", "post-merge", "post-checkout", "pre-push"];
     return Promise.all(allHooks.map(async name => ({ name, installed: await this.isInstalled(name) })));
   }
 }

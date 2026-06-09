@@ -3,6 +3,22 @@
   "private": true,
   "version": "0.1.0",
   "description": "Repository intelligence platform for AI coding agents",
+  "author": "Billy Bateman",
+  "homepage": "https://github.com/billybateman/project-brain",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/billybateman/project-brain"
+  },
+  "keywords": [
+    "ai",
+    "mcp",
+    "intelligence",
+    "repository",
+    "context",
+    "claude",
+    "cursor",
+    "coding-agent"
+  ],
   "workspaces": [
     "packages/*",
     "apps/*"
