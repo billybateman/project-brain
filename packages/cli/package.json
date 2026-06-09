@@ -1,17 +1,14 @@
 {
-  "name": "@project-brain/cli",
+  "name": "project-brain",
   "version": "0.1.0",
-  "private": true,
+  "description": "Repository intelligence platform for AI coding agents",
   "bin": {
     "project-brain": "./bin/project-brain.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    }
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -19,16 +16,16 @@
     "lint": "eslint src/"
   },
   "dependencies": {
-    "@project-brain/types": "*",
-    "@project-brain/shared": "*",
-    "@project-brain/scanner": "*",
-    "@project-brain/graph": "*",
-    "@project-brain/git-intelligence": "*",
-    "@project-brain/context-builder": "*",
-    "@project-brain/instructions": "*",
-    "@project-brain/hooks": "*",
-    "@project-brain/installer": "*",
-    "@project-brain/parser": "*",
+    "@project-brain/types": "0.1.0",
+    "@project-brain/shared": "0.1.0",
+    "@project-brain/scanner": "0.1.0",
+    "@project-brain/graph": "0.1.0",
+    "@project-brain/git-intelligence": "0.1.0",
+    "@project-brain/context-builder": "0.1.0",
+    "@project-brain/instructions": "0.1.0",
+    "@project-brain/hooks": "0.1.0",
+    "@project-brain/installer": "0.1.0",
+    "@project-brain/parser": "0.1.0",
     "chokidar": "^3.6.0",
     "commander": "^11.1.0",
     "fs-extra": "^11.2.0",
