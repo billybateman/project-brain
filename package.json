@@ -27,7 +27,8 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx watch src/index.ts",
     "lint": "eslint . --ext .ts,.tsx --max-warnings=999",
-    "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\""
+    "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
+    "release": "tsx scripts/publish-npm.ts"
   },
   "devDependencies": {
     "@types/glob": "^8.1.0",
