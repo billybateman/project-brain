@@ -10,7 +10,7 @@ export interface FileScanResult {
 export class FileScanner {
   private scannedCount = 0;
 
-  async scan(projectRoot: string): Promise<FileScanResult> {
+  async scan(projectRoot: string, options: { since?: number } = {}): Promise<FileScanResult> {
     this.scannedCount = 0;
     await fs.ensureDir(projectRoot);
     const files = new Map<string, any>();
@@ -22,10 +22,18 @@ export class FileScanner {
         if (entry.name.startsWith(".") && entry.name !== ".env") continue;
         if (["node_modules","dist","build",".next",".git",".project-brain","vendor","__pycache__",".venv","target","coverage"].includes(entry.name)) continue;
         const fullPath = path.join(dir, entry.name);
-        if (entry.isDirectory()) { await walk(fullPath); }
-        else if (entry.isFile()) {
-          this.scannedCount++;
+
+        if (entry.isDirectory()) {
+           await walk(fullPath);
+        } else if (entry.isFile()) {
           const stat = await fs.stat(fullPath);
+
+          // Incremental Scanning: Skip if not modified since last scan
+          if (options.since && stat.mtimeMs < options.since) {
+             continue;
+          }
+
+          this.scannedCount++;
           const ext = path.extname(entry.name).slice(1).toLowerCase();
           const info: any = { path: fullPath, type: this.detectType(entry.name, ext, fullPath), extension: ext, size: stat.size, imports: [], exports: [] };
 
@@ -52,7 +60,7 @@ export class FileScanner {
         info.imports.push(moduleSpecifier);
       }
       if (ts.isExportDeclaration(node) || ts.isExportAssignment(node)) {
-        info.exports.push("default"); // simplified
+        info.exports.push("default");
       }
     });
   }
