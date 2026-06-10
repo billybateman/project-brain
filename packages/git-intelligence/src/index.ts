@@ -1,120 +1,70 @@
-import simpleGit, { SimpleGit, LogOptions } from "simple-git";
 import fs from "fs-extra";
 import path from "path";
+import { execSync } from "child_process";
 import { Commit, Branch, GitHistory } from "@project-brain/types";
 
-export interface GitScanResult {
-  commits: Commit[];
-  branches: Branch[];
-  tags: string[];
-  currentBranch: string;
-}
-
 export class GitIntelligence {
-  private git: SimpleGit;
   private gitDir: string;
 
-  constructor(gitDir: string = ".git") {
+  constructor(gitDir: string) {
     this.gitDir = gitDir;
-    this.git = simpleGit(path.resolve(gitDir));
   }
 
-  async getCurrentBranch(): Promise<string> {
-    try { return await this.git.revparse(["--abbrev-ref", "HEAD"]); } catch { return "unknown"; }
-  }
-
-  async getBranches(): Promise<Branch[]> {
-    try {
-      const branches = await this.git.branch();
-      const result: Branch[] = [];
-      branches.all?.forEach(name => result.push({ name, current: name === branches.current, ahead: 0, behind: 0 }));
-      return result;
-    } catch { return []; }
-  }
-
-  async getTags(): Promise<string[]> {
-    try { return (await this.git.tags()).all; } catch { return []; }
-  }
-
-  async getCommits(options: { limit?: number } = {}): Promise<Commit[]> {
-    try {
-      const opts: LogOptions = { maxCount: options.limit || 100 };
-      const log = await this.git.log(opts);
-      return log.all.map(c => ({
-        hash: c.hash,
-        author: c.author_name,
-        email: c.author_email,
-        message: c.message,
-        date: new Date(c.date).toISOString(),
-        filesChanged: [],
-        insertions: 0,
-        deletions: 0,
-        branch: "",
-        tags: [],
-      }));
-    } catch { return []; }
-  }
-
-  async getFileHistory(filepath: string, limit = 20): Promise<Commit[]> {
-    try {
-      const log = await this.git.log({ file: path.resolve(filepath), maxCount: limit });
-      return log.all.map(c => ({
-        hash: c.hash,
-        author: c.author_name,
-        email: c.author_email,
-        message: c.message,
-        date: new Date(c.date).toISOString(),
-        filesChanged: [filepath],
-        insertions: 0,
-        deletions: 0,
-        branch: "",
-        tags: [],
-      }));
-    } catch { return []; }
-  }
-
-  async getCommitChanges(commitHash: string): Promise<{ file: string; status: string }[]> {
-    try {
-      const diff = await this.git.diff([commitHash + "^", commitHash]);
-      const changes: { file: string; status: string }[] = [];
-      for (const line of diff.split("\n")) {
-        const m = line.match(/^(\w)\s+(.+)$/);
-        if (m) changes.push({ file: m[2].trim(), status: m[1] });
-      }
-      return changes;
-    } catch { return []; }
-  }
-
-  async getFeatureHistory(featureName: string, limit = 50): Promise<Commit[]> {
-    const log = await this.git.log({ maxCount: limit });
-    return log.all.filter(c => c.message.toLowerCase().includes(featureName.toLowerCase())).map(c => ({
-      hash: c.hash,
-      author: c.author_name,
-      email: c.author_email,
-      message: c.message,
-      date: new Date(c.date).toISOString(),
-      filesChanged: [],
-      insertions: 0,
-      deletions: 0,
-      branch: "",
+  async scan(): Promise<GitHistory & { currentBranch: string }> {
+    const commits = this.getCommits();
+    const branches = this.getBranches();
+    const currentBranch = branches.find(b => b.current)?.name || "unknown";
+    return {
+      commits,
+      branches,
       tags: [],
-    }));
+      lastScan: new Date().toISOString(),
+      currentBranch
+    };
   }
 
-  async scan(config: any = {}): Promise<GitScanResult> {
-    const currentBranch = await this.getCurrentBranch();
-    const [branches, tags, commits] = await Promise.all([this.getBranches(), this.getTags(), this.getCommits(config)]);
-    return { commits, branches, tags, currentBranch };
+  private getCommits(): Commit[] {
+    try {
+      const output = execSync('git log -n 100 --pretty=format:"%H|%an|%ae|%ad|%s" --date=iso', { cwd: path.dirname(this.gitDir) }).toString();
+      return output.split("\n").filter(Boolean).map(line => {
+        const [hash, author, email, date, message] = line.split("|");
+        return {
+          hash,
+          author,
+          email,
+          message,
+          date,
+          filesChanged: this.getCommitFiles(hash),
+          tags: []
+        };
+      });
+    } catch { return []; }
   }
 
-  async save(result: GitScanResult, filepath: string): Promise<void> {
-    await fs.ensureDir(path.dirname(filepath));
-    await fs.writeJson(filepath, result, { spaces: 2 });
+  private getCommitFiles(hash: string): string[] {
+    try {
+      const output = execSync(`git diff-tree --no-commit-id --name-only -r ${hash}`, { cwd: path.dirname(this.gitDir) }).toString();
+      return output.split("\n").filter(Boolean);
+    } catch { return []; }
   }
 
-  async load(filepath: string): Promise<GitScanResult | null> {
-    try { return await fs.readJson(filepath); } catch { return null; }
+  private getBranches(): Branch[] {
+    try {
+      const output = execSync("git branch --list", { cwd: path.dirname(this.gitDir) }).toString();
+      return output.split("\n").filter(Boolean).map(line => ({
+        name: line.replace("*", "").trim(),
+        current: line.startsWith("*"),
+        ahead: 0,
+        behind: 0,
+      }));
+    } catch { return []; }
+  }
+
+  async save(history: GitHistory, filePath: string): Promise<void> {
+    await fs.ensureDir(path.dirname(filePath));
+    await fs.writeJson(filePath, history, { spaces: 2 });
   }
 }
 
-export const gitIntelligence = new GitIntelligence();
+export const gitIntelligence = (gitDir: string) => new GitIntelligence(gitDir);
+export * from "./history";

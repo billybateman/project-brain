@@ -33,8 +33,6 @@ export class ContextBuilder {
 
   resolveFeature(intent: ParsedIntent): any[] {
     const matched = resolveFeature(intent, this.graph as any);
-
-    // Fallback: search for keywords in graph if intent resolver misses
     if (matched.length === 0) {
       const keywords = intent.keywords;
       const found = (this.graph.features || []).filter(f =>
@@ -42,7 +40,6 @@ export class ContextBuilder {
       );
       return found.slice(0, 3);
     }
-
     return matched;
   }
 
@@ -66,8 +63,7 @@ export class ContextBuilder {
     }
     return [...routeSet].map(s => {
       try {
-        const parsed = JSON.parse(s);
-        return parsed;
+        return JSON.parse(s);
       } catch {
         return (this.graph as any).routes?.find((r: any) => r.route === s) || { route: s };
       }
@@ -122,14 +118,13 @@ export class ContextBuilder {
     const tests = this.resolveTests(featureNodes);
     const history = featureNodes.length > 0 ? this.resolveHistory(featureNodes[0]?.name || "") : [];
 
-    // Pruning logic: keep file list manageable
     if (files.length > (options.maxFiles || 20)) {
         files = files.slice(0, options.maxFiles);
     }
 
     const relatedFiles = resolveRelatedFiles(files, this.graph as any);
 
-    const context: BuiltContext = {
+    return {
       query,
       feature: intent.feature || featureNodes[0]?.name,
       featureNodes,
@@ -140,11 +135,9 @@ export class ContextBuilder {
       tests,
       services: [],
       history,
-      relatedFiles: relatedFiles.slice(0, 10), // Prune related files too
+      relatedFiles: relatedFiles.slice(0, 10),
       scope: intent.scope || "repository",
     };
-
-    return context;
   }
 }
 

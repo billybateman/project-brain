@@ -20,8 +20,13 @@ Project Brain solves this by providing a **persistent memory layer** for your re
 
 ## Quick Start
 
+To add Project Brain to your project:
 ```bash
 npx project-brain init
+```
+
+```bash
+npx project-brain init -i
 ```
 
 This single command will detect your framework, set up the intelligence directory, and perform your first repository scan.

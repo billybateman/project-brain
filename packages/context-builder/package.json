@@ -1,7 +1,8 @@
 {
   "name": "@project-brain/context-builder",
   "version": "0.1.0",
-  "private": true,
+  "publishConfig": { "access": "public" },
+
   "main": "./dist/index.js",
   "types": "./src/index.ts",
   "exports": {

@@ -5,7 +5,7 @@ export class KnowledgeGraphBuilder {
   constructor(private routes: RouteNode[] = [], private apis: ApiNode[] = [], private database: DatabaseNode[] = []) {}
 
   async build(
-    scannedFiles: Map<string, { path: string; type: string }>,
+    scannedFiles: Map<string, { path: string; type: string; imports?: string[] }>,
     routes: any[],
     apis: any[],
     database: any[],
@@ -15,7 +15,7 @@ export class KnowledgeGraphBuilder {
     config: any
   ): Promise<KnowledgeGraph> {
     const features = this.buildFeatureGraph(scannedFiles, routes, apis, database, components, tests, services);
-    const relationships = this.buildRelationships(routes, apis, database, components, tests, services);
+    const relationships = this.buildRelationships(routes, apis, database, components, tests, services, scannedFiles);
 
     const featureNodes: FeatureNode[] = Array.from(features.values()).map(f => ({
       id: f.name.toLowerCase().replace(/\s+/g, "-"),
@@ -142,9 +142,17 @@ export class KnowledgeGraphBuilder {
     database: any[],
     components: any[],
     tests: any[],
-    services: any[]
+    services: any[],
+    scannedFiles: Map<string, any>
   ): any[] {
     const relationships: any[] = [];
+
+    // File imports
+    scannedFiles.forEach((info, filePath) => {
+        (info.imports || []).forEach((imp: string) => {
+            relationships.push({ from: filePath, to: imp, type: "imports" });
+        });
+    });
 
     routes.forEach(r => {
       if (r.controller) relationships.push({ from: `route:${r.route}`, to: `controller:${r.controller}`, type: "implements" });
@@ -183,6 +191,41 @@ export class KnowledgeGraphBuilder {
     services.forEach(s => relationships.push({ from: `service:${s.name}`, to: `file:${s.file}`, type: "contains" }));
 
     return relationships;
+  }
+
+  detectSchemaDrift(current: KnowledgeGraph, previous: KnowledgeGraph): any[] {
+    const drift: any[] = [];
+    const prevTables = new Map(previous.database.map(t => [t.table, t]));
+
+    current.database.forEach(currTable => {
+      const prevTable = prevTables.get(currTable.table);
+      if (!prevTable) {
+        drift.push({ type: "table-added", table: currTable.table });
+      } else {
+        const prevCols = new Set((prevTable.columns || []).map(c => c.name));
+        (currTable.columns || []).forEach(currCol => {
+          if (!prevCols.has(currCol.name)) {
+            drift.push({ type: "column-added", table: currTable.table, column: currCol.name });
+          }
+        });
+      }
+    });
+
+    prevTables.forEach((prevTable, tableName) => {
+      if (!current.database.find(t => t.table === tableName)) {
+        drift.push({ type: "table-removed", table: tableName });
+      }
+    });
+
+    return drift;
+  }
+
+  generateMermaid(graph: KnowledgeGraph): string {
+    let mermaid = "graph TD\n";
+    graph.relationships.forEach(rel => {
+      mermaid += `  ${rel.from.replace(/[:/\\.-]/g, "_")} -->|${rel.type}| ${rel.to.replace(/[:/\\.-]/g, "_")}\n`;
+    });
+    return mermaid;
   }
 
   merge(existing: any, updated: any): any {

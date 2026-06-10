@@ -58,6 +58,8 @@ export class MCPServer {
         case "get_related_files": return { tool: "get_related_files", result: await this.getRelatedFiles(request.params, graph) };
         case "search_code": return { tool: "search_code", result: await this.searchCode(request.params) };
         case "get_impact_analysis": return { tool: "get_impact_analysis", result: await this.getImpactAnalysis(request.params, graph) };
+        case "get_history_summary": return { tool: "get_history_summary", result: await this.getHistorySummary(request.params, graph, history) };
+        case "get_graph": return { tool: "get_graph", result: await this.getGraph(graph) };
         default: return { tool: request.tool, result: null, error: `Unknown tool: ${request.tool}` };
       }
     } catch (error) {
@@ -148,6 +150,21 @@ export class MCPServer {
      const target = params.target as string;
      const impacts = (graph.relationships || []).filter((r: any) => r.to === target || r.from === target);
      return { target, impacts };
+  }
+
+  private async getHistorySummary(params: Record<string, unknown>, graph: any, history: any[]): Promise<any> {
+     if (!graph || !history) return null;
+     const giModule = await import("@project-brain/git-intelligence");
+     const engine = new giModule.ChangeAttributionEngine();
+     const summary = engine.attributeCommitsToFeatures(history, graph.features || []);
+     return summary;
+  }
+
+  private async getGraph(graph: any): Promise<string | null> {
+     if (!graph) return null;
+     const graphModule = await import("@project-brain/graph");
+     const builder = new graphModule.KnowledgeGraphBuilder();
+     return builder.generateMermaid(graph);
   }
 
   async serve(config?: { brainDir?: string }): Promise<void> {

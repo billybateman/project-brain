@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Brain | Persistent AI Context</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=JetBrains+Mono&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #030712; color: #fff; overflow-x: hidden; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .parallax { background-attachment: fixed; background-position: center; background-repeat: no-repeat; background-size: cover; }
+        .glow { box-shadow: 0 0 20px rgba(59, 130, 246, 0.5); }
+        .gradient-text { background: linear-gradient(90deg, #3b82f6, #8b5cf6, #ec4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .feature-card { transition: transform 0.3s ease, border-color 0.3s ease; }
+        .feature-card:hover { transform: translateY(-10px); border-color: #3b82f6; }
+        @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-20px); } 100% { transform: translateY(0px); } }
+        .float { animation: float 6s ease-in-out infinite; }
+    </style>
+</head>
+<body>
+    <nav class="fixed w-full z-50 bg-black/50 backdrop-blur-md border-b border-white/10 px-6 py-4 flex justify-between items-center">
+        <div class="text-2xl font-black gradient-text">PROJECT BRAIN</div>
+        <div class="space-x-8 hidden md:flex font-medium">
+            <a href="#features" class="hover:text-blue-400 transition">Features</a>
+            <a href="#about" class="hover:text-blue-400 transition">Our Story</a>
+            <a href="knowledge-base/index.html" class="hover:text-blue-400 transition">Knowledge Base</a>
+        </div>
+        <a href="https://github.com/billybateman/project-brain" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-full font-bold transition">GitHub</a>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="min-h-screen flex flex-col justify-center items-center text-center px-6 pt-20 overflow-hidden relative">
+        <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-600/20 rounded-full blur-[128px] -z-10 animate-pulse"></div>
+        <div class="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-600/20 rounded-full blur-[128px] -z-10 animate-pulse delay-700"></div>
+
+        <h1 class="text-6xl md:text-8xl font-black mb-6 animate__animated animate__fadeInDown leading-tight">
+            Stop AI <span class="gradient-text">Guessing.</span><br/>Start AI <span class="gradient-text">Knowing.</span>
+        </h1>
+        <p class="text-xl md:text-2xl text-gray-400 mb-10 max-w-2xl animate__animated animate__fadeIn animate__delay-1s">
+            The persistent intelligence layer that transforms your repository into a living knowledge graph for modern coding agents.
+        </p>
+
+        <div class="bg-gray-900 border border-white/20 p-6 rounded-2xl glow animate__animated animate__zoomIn animate__delay-1s w-full max-w-lg mb-8 group">
+            <div class="flex justify-between items-center mb-4">
+                <div class="flex space-x-2">
+                    <div class="w-3 h-3 bg-red-500 rounded-full"></div>
+                    <div class="w-3 h-3 bg-yellow-500 rounded-full"></div>
+                    <div class="w-3 h-3 bg-green-500 rounded-full"></div>
+                </div>
+                <span class="text-xs text-gray-500 font-mono">bash — 80x24</span>
+            </div>
+            <div class="mono text-left flex items-center">
+                <span class="text-green-400 mr-3">$</span>
+                <span class="text-white">npx project-brain init -i</span>
+                <span class="animate-pulse ml-1 text-blue-500">|</span>
+            </div>
+        </div>
+
+        <div class="flex space-x-4 animate__animated animate__fadeInUp animate__delay-2s">
+            <a href="knowledge-base/index.html" class="px-8 py-4 border border-white/20 rounded-full font-bold hover:bg-white/5 transition">Read Documentation</a>
+            <a href="#features" class="px-8 py-4 bg-white text-black rounded-full font-bold hover:bg-gray-200 transition">Explore Features</a>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="py-24 px-6 max-w-7xl mx-auto">
+        <h2 class="text-4xl md:text-5xl font-black mb-16 text-center">Engineered for <span class="gradient-text">Context Perfection</span></h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div class="feature-card bg-gray-900/50 border border-white/10 p-8 rounded-3xl">
+                <div class="w-12 h-12 bg-blue-600/20 rounded-lg flex items-center justify-center mb-6 text-2xl">🌍</div>
+                <h3 class="text-2xl font-bold mb-4">Knowledge Graph</h3>
+                <p class="text-gray-400">Automatically maps relationships between Routes, APIs, Components, and Databases. No more manual file picking.</p>
+            </div>
+            <div class="feature-card bg-gray-900/50 border border-white/10 p-8 rounded-3xl">
+                <div class="w-12 h-12 bg-purple-600/20 rounded-lg flex items-center justify-center mb-6 text-2xl">🤖</div>
+                <h3 class="text-2xl font-bold mb-4">MCP Server</h3>
+                <p class="text-gray-400">Standardized Model Context Protocol interface. Let Claude and Cursor query your codebase programmatically.</p>
+            </div>
+            <div class="feature-card bg-gray-900/50 border border-white/10 p-8 rounded-3xl">
+                <div class="w-12 h-12 bg-pink-600/20 rounded-lg flex items-center justify-center mb-6 text-2xl">🕰️</div>
+                <h3 class="text-2xl font-bold mb-4">Git Intelligence</h3>
+                <p class="text-gray-400">Attributes commits to features. AI agents now understand the 'Why' behind every architectural change.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- About Section / Story -->
+    <section id="about" class="py-24 px-6 bg-gradient-to-b from-transparent to-blue-900/10">
+        <div class="max-w-4xl mx-auto">
+            <h2 class="text-4xl md:text-5xl font-black mb-12 text-center underline decoration-blue-600 decoration-8 underline-offset-8">The Frustration</h2>
+            <div class="text-xl text-gray-300 space-y-8 leading-relaxed">
+                <p>
+                    It started with a simple task. An AI agent, some source code, and a request. But then came the bills. Millions of tokens wasted. Daily limits hit in minutes. Hourly limits hit in seconds.
+                </p>
+                <div class="p-8 bg-black/50 border-l-4 border-red-500 italic">
+                    "I was spending $50 a day on tokens just to have the AI tell me it couldn't find the right file or, worse, send the same 10 files over and over for every single prompt."
+                </div>
+                <p>
+                    The problem was clear: **AI agents have no memory.** Every call is a blank slate. They rescan, re-read, and re-guess. They lack the architectural map that every senior engineer carries in their head.
+                </p>
+                <p>
+                    Project Brain was built to be that head. A persistent, running context of your file tree, your function signatures, your DB schemas, and your feature boundaries. By providing exact, targeted context, we've reduced token waste by up to 80% and improved AI accuracy by 10x.
+                </p>
+                <div class="text-center pt-8">
+                    <p class="font-bold text-white mb-2">Built for developers, by a frustrated developer.</p>
+                    <p class="text-blue-400 font-black text-2xl">— Billy Bateman</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="py-24 px-6 text-center">
+        <div class="max-w-3xl mx-auto bg-gradient-to-r from-blue-600 to-purple-600 p-12 rounded-[3rem] shadow-2xl">
+            <h2 class="text-4xl md:text-6xl font-black mb-8 italic">Ready to fix your AI?</h2>
+            <p class="text-xl mb-10 text-white/80">Save tokens, save time, and build better with Project Brain.</p>
+            <div class="bg-black/30 p-4 rounded-xl inline-block mono text-lg mb-8 border border-white/20">
+                npx project-brain init
+            </div>
+            <br/>
+            <a href="knowledge-base/index.html" class="inline-block bg-white text-black px-12 py-4 rounded-full font-black text-xl hover:scale-105 transition transform">Get Started Free</a>
+        </div>
+    </section>
+
+    <footer class="py-12 border-t border-white/10 px-6 text-center text-gray-500">
+        <p>© 2026 Project Brain. MIT Licensed. Build with context.</p>
+    </footer>
+
+    <script>
+        // Simple parallax simulation
+        window.addEventListener('scroll', () => {
+            const scrolled = window.pageYOffset;
+            const float = document.querySelector('.float');
+            if (float) float.style.transform = `translateY(${scrolled * 0.1}px)`;
+        });
+    </script>
+</body>
+</html>
