@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Knowledge Base | Project Brain</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #ffffff; color: #1a1a1a; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .sidebar { height: calc(100vh - 4rem); position: sticky; top: 4rem; }
+        pre { background-color: #f4f4f4; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; margin: 1rem 0; }
+        code { font-family: 'JetBrains Mono', monospace; font-size: 0.9em; color: #d63384; }
+        h2 { font-size: 2rem; font-weight: 800; margin-top: 3rem; margin-bottom: 1.5rem; border-bottom: 1px solid #eee; padding-bottom: 0.5rem; }
+        h3 { font-size: 1.5rem; font-weight: 700; margin-top: 2rem; margin-bottom: 1rem; }
+        p { line-height: 1.7; margin-bottom: 1.25rem; color: #4a4a4a; }
+        .nav-link { display: block; padding: 0.5rem 1rem; border-radius: 0.375rem; color: #666; transition: all 0.2s; }
+        .nav-link:hover { background-color: #f3f4f6; color: #3b82f6; }
+        .nav-link.active { background-color: #eff6ff; color: #3b82f6; font-weight: 600; }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <nav class="h-16 border-b bg-white flex items-center justify-between px-8 sticky top-0 z-50">
+        <div class="flex items-center space-x-4">
+            <a href="../index.html" class="text-xl font-black text-blue-600">PROJECT BRAIN</a>
+            <span class="text-gray-300">/</span>
+            <span class="font-semibold">Knowledge Base</span>
+        </div>
+        <div class="flex items-center space-x-6">
+            <a href="https://github.com/billybateman/project-brain" class="text-gray-600 hover:text-blue-600">GitHub</a>
+            <a href="../index.html" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold">Back to Site</a>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto flex px-8">
+        <!-- Sidebar -->
+        <aside class="w-64 sidebar py-10 hidden md:block">
+            <nav class="space-y-1">
+                <p class="text-xs font-bold text-gray-400 uppercase tracking-widest px-4 mb-2">Getting Started</p>
+                <a href="#intro" class="nav-link active">Introduction</a>
+                <a href="#installation" class="nav-link">Installation</a>
+                <a href="#quickstart" class="nav-link">Quick Start</a>
+
+                <p class="text-xs font-bold text-gray-400 uppercase tracking-widest px-4 mt-8 mb-2">Core Commands</p>
+                <a href="#cmd-init" class="nav-link">init</a>
+                <a href="#cmd-scan" class="nav-link">scan</a>
+                <a href="#cmd-context" class="nav-link">context</a>
+                <a href="#cmd-status" class="nav-link">status</a>
+                <a href="#cmd-watch" class="nav-link">watch</a>
+
+                <p class="text-xs font-bold text-gray-400 uppercase tracking-widest px-4 mt-8 mb-2">Advanced</p>
+                <a href="#mcp" class="nav-link">MCP Server</a>
+                <a href="#drift" class="nav-link">Schema Drift</a>
+                <a href="#snapshots" class="nav-link">Snapshots</a>
+            </nav>
+        </aside>
+
+        <!-- Content -->
+        <main class="flex-1 py-10 md:pl-16 max-w-3xl">
+            <section id="intro">
+                <h1 class="text-5xl font-black mb-6">Introduction</h1>
+                <p class="text-xl text-gray-500">
+                    Project Brain is an installable repository intelligence layer for AI-assisted development.
+                </p>
+                <p>
+                    It scans your source code, APIs, databases, routes, services, tests, Git history, and project structure to build a searchable knowledge graph and context engine for modern AI coding tools.
+                </p>
+            </section>
+
+            <section id="installation">
+                <h2>Installation</h2>
+                <p>Project Brain requires Node.js 20 or higher. You can use it via <code>npx</code> without permanent installation, or install it globally.</p>
+                <h3>Global Install</h3>
+                <pre class="mono">npm install -g project-brain</pre>
+                <h3>Requirements</h3>
+                <ul class="list-disc ml-6 space-y-2">
+                    <li><strong>Git:</strong> Must be initialized in your project.</li>
+                    <li><strong>Supported Languages:</strong> TypeScript, JavaScript, Python, PHP, Go, Rust.</li>
+                </ul>
+            </section>
+
+            <section id="quickstart">
+                <h2>Quick Start</h2>
+                <p>To get started with Project Brain in any repository, run the following command:</p>
+                <pre class="mono">npx project-brain init -i</pre>
+                <p>This will start the <strong>Interactive Setup</strong> which detects your framework and installs the necessary Git hooks.</p>
+            </section>
+
+            <section id="cmd-init">
+                <h2>Command: <code>init</code></h2>
+                <p>The <code>init</code> command prepares your project for intelligence tracking.</p>
+                <ul class="list-disc ml-6 space-y-2">
+                    <li><code>-f, --force</code>: Re-initialize and overwrite existing configuration.</li>
+                    <li><code>-i, --interactive</code>: Walk through configuration step-by-step.</li>
+                </ul>
+            </section>
+
+            <section id="cmd-scan">
+                <h2>Command: <code>scan</code></h2>
+                <p>Performs a full deep scan of the repository. This is the foundation of the knowledge graph.</p>
+                <pre class="mono">project-brain scan --sqlite</pre>
+                <p>The <code>--sqlite</code> flag is recommended for large repositories (>1000 files) to enable high-performance querying.</p>
+            </section>
+
+            <section id="mcp">
+                <h2>MCP Server</h2>
+                <p>Project Brain includes a built-in Model Context Protocol (MCP) server. This allows AI agents like Claude to talk directly to your codebase intelligence.</p>
+                <h3>Adding to Claude Desktop</h3>
+                <p>Add the following to your <code>claude_desktop_config.json</code>:</p>
+                <pre class="mono">
+{
+  "mcpServers": {
+    "project-brain": {
+      "command": "npx",
+      "args": ["-y", "project-brain", "mcp"]
+    }
+  }
+}</pre>
+            </section>
+
+            <div class="h-64"></div>
+        </main>
+    </div>
+</body>
+</html>
