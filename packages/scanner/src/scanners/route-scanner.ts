@@ -16,9 +16,9 @@ export class RouteScanner {
         const content = await fs.readFile(f, "utf-8");
 
         // Next.js App Router (File-based, but we can check the file path and content)
-        if (f.includes("/app/") && f.endsWith("/page.tsx") || f.endsWith("/page.jsx")) {
+        if (f.includes("/app/") && /\/page\.[jt]sx?$/.test(f)) {
            const relativePath = f.split("/app/")[1];
-           const routePath = "/" + relativePath.replace(/\/page\.[jt]sx?$/, "").replace(/\[\.\.\.(\w+)\]/g, "*:$1").replace(/\[(\w+)\]/g, ":$1");
+           const routePath = "/" + relativePath.replace(/(?:^|\/)page\.[jt]sx?$/, "").replace(/\[\.\.\.(\w+)\]/g, "*:$1").replace(/\[(\w+)\]/g, ":$1");
            results.push({ path: f, file: f, route: routePath || "/", method: "GET", framework: "nextjs" });
         }
 

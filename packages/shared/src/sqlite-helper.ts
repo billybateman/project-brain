@@ -1,4 +1,4 @@
-import sqlite3 from "sqlite3";
+import type sqlite3 from "sqlite3";
 import { promisify } from "util";
 import path from "path";
 import fs from "fs-extra";
@@ -8,7 +8,8 @@ export class SQLiteHelper {
 
   constructor(dbPath: string) {
     fs.ensureDirSync(path.dirname(dbPath));
-    this.db = new sqlite3.Database(dbPath);
+    const sqlite = require("sqlite3") as typeof sqlite3;
+    this.db = new sqlite.Database(dbPath);
   }
 
   async initSchema(): Promise<void> {

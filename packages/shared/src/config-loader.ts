@@ -11,7 +11,7 @@ export const BrainConfigSchema = z.object({
   watchMode: z.boolean().default(false),
   scanInterval: z.coerce.number().default(5000),
   excludePatterns: z.array(z.string()).default(["node_modules", "dist", "build", ".next", ".git", "vendor", "__pycache__", ".venv", "target"]),
-  includePatterns: z.array(z.string()).default(["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.py", "**/*.php", "**/*.rb", "**/*.go", "**/*.rs", "**/*.sql", "**/*.prisma", "**/*.graphql"]),
+  includePatterns: z.array(z.string()).default(["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.py", "**/*.php", "**/*.rb", "**/*.go", "**/*.rs", "**/*.sql", "**/*.prisma", "**/*.graphql", "**/*.json", "**/*.css", "**/*.html", "**/*.yaml", "**/*.yml", "**/*.md", "**/*.vue", "**/*.svelte", "**/*.toml", "**/Gemfile", "**/go.mod", "**/go.sum", "**/*.lock", "**/*.mjs", "**/*.cjs"]),
 });
 
 export type BrainConfig = z.infer<typeof BrainConfigSchema>;
@@ -27,8 +27,18 @@ const DEFAULT_CONFIG: BrainConfig = {
   watchMode: false,
   scanInterval: 5000,
   excludePatterns: ["node_modules", "dist", "build", ".next", ".git", "vendor", "__pycache__", ".venv", "target"],
-  includePatterns: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.py", "**/*.php", "**/*.rb", "**/*.go", "**/*.rs", "**/*.sql", "**/*.prisma", "**/*.graphql"],
+  includePatterns: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.py", "**/*.php", "**/*.rb", "**/*.go", "**/*.rs", "**/*.sql", "**/*.prisma", "**/*.graphql", "**/*.json", "**/*.css", "**/*.html", "**/*.yaml", "**/*.yml", "**/*.md", "**/*.vue", "**/*.svelte", "**/*.toml", "**/Gemfile", "**/go.mod", "**/go.sum", "**/*.lock", "**/*.mjs", "**/*.cjs"],
 };
+
+export function validatePaths(config: BrainConfig): BrainConfig {
+  const path = require("path");
+  for (const [key, value] of Object.entries({ brainDir: config.brainDir, knowledgeDir: config.knowledgeDir, historyDir: config.historyDir, cacheDir: config.cacheDir })) {
+    if (!value || path.isAbsolute(value) || value.split(/[\\/]/).some((p: string) => p === ".." || p === "." || !p)) throw new Error("Unsafe configuration path: " + key);
+  }
+  const directories = [config.knowledgeDir, config.historyDir, config.cacheDir].map((p) => path.normalize(p));
+  if (new Set(directories).size !== directories.length) throw new Error("Knowledge, history and cache directories must be distinct.");
+  return config;
+}
 
 export class ConfigLoader {
   private projectRoot: string;
@@ -45,10 +55,11 @@ export class ConfigLoader {
       if (await fs.pathExists(this.configPath)) {
         const raw = await fs.readJson(this.configPath);
         const result = BrainConfigSchema.safeParse(raw);
-        if (result.success) return result.data;
+        if (result.success) return validatePaths(result.data);
+        throw new Error("Invalid brain.config.json: " + result.error.message);
       }
-    } catch { /* skip */ }
-    return DEFAULT_CONFIG;
+    } catch (error) { throw new Error("Unable to load Project Brain configuration: " + String(error)); }
+    return validatePaths(DEFAULT_CONFIG);
   }
 
   async save(config: BrainConfig): Promise<void> {

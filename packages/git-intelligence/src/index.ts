@@ -1,6 +1,6 @@
 import fs from "fs-extra";
 import path from "path";
-import { execSync } from "child_process";
+import { execSync, execFileSync } from "child_process";
 import { Commit, Branch, GitHistory } from "@project-brain/types";
 
 export class GitIntelligence {
@@ -17,17 +17,22 @@ export class GitIntelligence {
     return {
       commits,
       branches,
-      tags: [],
+      tags: this.getTags(),
       lastScan: new Date().toISOString(),
       currentBranch
     };
+  }
+
+  private getTags(): string[] {
+    try { return execFileSync("git",["tag","--list"],{cwd:path.dirname(this.gitDir),encoding:"utf8"}).split("\n").filter(Boolean); } catch { return []; }
   }
 
   private getCommits(): Commit[] {
     try {
       const output = execSync('git log -n 100 --pretty=format:"%H|%an|%ae|%ad|%s" --date=iso', { cwd: path.dirname(this.gitDir) }).toString();
       return output.split("\n").filter(Boolean).map(line => {
-        const [hash, author, email, date, message] = line.split("|");
+        const [hash, author, email, date, ...parts] = line.split("|");
+        const message = parts.join("|");
         return {
           hash,
           author,
@@ -43,8 +48,8 @@ export class GitIntelligence {
 
   private getCommitFiles(hash: string): string[] {
     try {
-      const output = execSync(`git diff-tree --no-commit-id --name-only -r ${hash}`, { cwd: path.dirname(this.gitDir) }).toString();
-      return output.split("\n").filter(Boolean);
+      const output = execFileSync("git",["diff-tree","--root","--no-commit-id","--name-only","-r","-z",hash], { cwd: path.dirname(this.gitDir), encoding:"utf8" });
+      return output.split("\0").filter(Boolean);
     } catch { return []; }
   }
 

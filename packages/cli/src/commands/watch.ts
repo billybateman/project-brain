@@ -1,95 +1,49 @@
 import chokidar from "chokidar";
 import path from "path";
-import chalk from "chalk";
-import { ConfigLoader } from "@project-brain/shared";
-import { Scanner } from "@project-brain/scanner";
-import { KnowledgeGraphBuilder } from "@project-brain/graph";
-import { logger } from "@project-brain/shared";
+import { IntelligenceEngine } from "@project-brain/engine";
 
 export async function watchCommand(): Promise<void> {
-  const projectRoot = process.cwd();
-  const config = await new ConfigLoader(projectRoot).load();
-  const brainDir = path.join(projectRoot, config.brainDir, config.knowledgeDir);
-
-  console.log(chalk.cyan.bold("\n👀 Project Brain Watch Mode\n"));
-  console.log(chalk.gray("Watching for repository changes..."));
-
-  let isUpdating = false;
-  let updatePending = false;
-  let lastUpdateTime = 0;
-  const DEBOUNCE_MS = 2000;
-
+  const engine = await IntelligenceEngine.open();
+  let running = false, pending = false, stopped = false;
+  let timer: NodeJS.Timeout | undefined;
+  const delay = Math.max(250, engine.config.scanInterval);
   const update = async () => {
-    if (isUpdating) {
-      updatePending = true;
-      return;
-    }
-
-    const now = Date.now();
-    if (now - lastUpdateTime < DEBOUNCE_MS) {
-       // Wait for debounce
-       setTimeout(update, DEBOUNCE_MS - (now - lastUpdateTime));
-       return;
-    }
-
-    isUpdating = true;
-    updatePending = false;
-    const startTime = Date.now();
-
+    if (stopped || running) return;
+    pending = false;
+    running = true;
     try {
-      const scanner = new Scanner();
-      const scanResult = await scanner.scan(projectRoot);
-      const builder = new KnowledgeGraphBuilder();
-
-      const filesMap = new Map<string, any>();
-      for (const file of Object.keys(scanResult.files)) {
-        filesMap.set(file, { path: file, ...(scanResult.files as any)[file] });
-      }
-
-      const graph = await builder.build(
-        filesMap,
-        scanResult.routes,
-        scanResult.apis,
-        scanResult.database,
-        scanResult.components,
-        scanResult.tests,
-        scanResult.services,
-        config
-      );
-
-      await require("fs-extra").writeJson(path.join(brainDir, "knowledge-graph.json"), graph, { spaces: 2 });
-
-      const duration = Date.now() - startTime;
-      console.log(`${chalk.green("✓")} Knowledge graph updated ${chalk.gray(`(${duration}ms)`)}`);
-      lastUpdateTime = Date.now();
-    } catch (err) {
-      console.log(`${chalk.red("✖")} Update failed: ${err}`);
-    } finally {
-      isUpdating = false;
-      if (updatePending) update();
-    }
+      await engine.synchronize({});
+      console.log("Knowledge synchronized.");
+    } catch (error) { console.error("Update failed:", error); }
+    finally { running = false; if (pending && !stopped) queue(); }
   };
-
-  const watcher = chokidar.watch(projectRoot, {
-    ignored: [
-      /(^|[\/\\])\../, // ignore dots
-      "node_modules",
-      "dist",
-      "build",
-      config.brainDir
-    ],
+  const queue = () => {
+    pending = true;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => { void update(); }, delay);
+  };
+  const ignoredNames = new Set(["node_modules", "dist", "build", ".git", ".next", "coverage", "vendor", ".patches", ".env"]);
+  const watcher = chokidar.watch(engine.root, {
     ignoreInitial: true,
-    awaitWriteFinish: { stabilityThreshold: 500, pollInterval: 200 },
+    ignored: (p: string) => {
+      const relative = path.relative(engine.root, p);
+      const brain = path.relative(engine.root, engine.brainDir);
+      return relative === brain || relative.startsWith(brain + path.sep) || relative.split(path.sep).some(part => ignoredNames.has(part) || part.startsWith(".env."));
+    },
+    awaitWriteFinish: { stabilityThreshold: 500, pollInterval: 100 }
   });
-
-  const extensions = [".ts", ".tsx", ".js", ".jsx", ".py", ".php", ".rb", ".go", ".rs", ".sql", ".prisma", ".graphql"];
-
-  watcher.on("all", (event, filepath) => {
-    const ext = path.extname(filepath).toLowerCase();
-    if (extensions.includes(ext) || filepath.endsWith("package.json")) {
-      update();
-    }
+  watcher.on("all", (_event, file) => {
+    if (["AGENTS.md", "CLAUDE.md", "CODEX.md", "README.md", ".clinerules", ".roorules", ".windsurfrules", ".cursor/rules/project-brain.mdc"].includes(path.relative(engine.root,file))) return;
+    queue();
   });
-
-  console.log(chalk.blue("Watcher active. Press Ctrl+C to stop."));
+  watcher.on("ready", queue);
+  watcher.on("error", error => { console.error("Watcher failed:", error); process.exitCode = 1; void stop(); });
+  async function stop() {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+    await watcher.close();
+  }
+  process.once("SIGINT", () => { void stop(); });
+  process.once("SIGTERM", () => { void stop(); });
+  console.log("Watcher active. Press Ctrl+C to stop.");
 }

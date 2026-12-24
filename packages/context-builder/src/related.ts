@@ -8,7 +8,7 @@ export function resolveRelatedFiles(files: string[], graph: any): string[] {
   for (const [filePath, fileData] of Object.entries(graph.files || {})) {
     const imports = (fileData as any).imports || [];
     if (importGraph.has(filePath)) {
-      imports.forEach((imp: string) => importGraph.get(filePath)!.add(imp));
+      imports.forEach((imp: string) => { if (fileMap.has(imp)) { importGraph.get(filePath)!.add(imp); importGraph.get(imp)!.add(filePath); } });
     }
   }
 
