@@ -148,7 +148,7 @@ export const KnowledgeGraphSchema = z.object({
   routes: z.array(RouteNodeSchema).default([]),
   apis: z.array(ApiNodeSchema).default([]),
   database: z.array(DatabaseNodeSchema).default([]),
-  files: z.record(ProjectFileSchema).default({}),
+  files: z.record(z.string(), ProjectFileSchema).default({}),
   dependencies: z.array(DependencySchema).default([]),
   relationships: z.array(z.object({
     from: z.string(),
@@ -195,7 +195,7 @@ export const ProjectConfigSchema = z.object({
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
 
 export const ScanResultSchema = z.object({
-  files: z.record(ProjectFileSchema),
+  files: z.record(z.string(), ProjectFileSchema),
   routes: z.array(RouteNodeSchema),
   apis: z.array(ApiNodeSchema),
   database: z.array(DatabaseNodeSchema),

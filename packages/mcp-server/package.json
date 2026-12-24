@@ -1,9 +1,6 @@
 {
   "name": "@project-brain/mcp-server",
-  "version": "0.1.0",
-  "publishConfig": {
-    "access": "public"
-  },
+  "version": "0.2.0-beta.1",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
@@ -15,15 +12,15 @@
     "lint": "eslint src/"
   },
   "dependencies": {
-    "@project-brain/types": "0.1.0",
-    "@project-brain/shared": "0.1.0",
+    "@project-brain/types": "0.2.0-beta.1",
+    "@project-brain/shared": "0.2.0-beta.1",
     "fs-extra": "^11.2.0",
-    "zod": "^3.22.0",
-    "@project-brain/scanner": "0.1.0",
-    "@project-brain/git-intelligence": "0.1.0",
-    "@project-brain/context-builder": "0.1.0",
-    "@project-brain/engine": "0.1.0",
-    "@project-brain/graph": "0.1.0",
+    "zod": "^4.6.7",
+    "@project-brain/scanner": "0.2.0-beta.1",
+    "@project-brain/git-intelligence": "0.2.0-beta.1",
+    "@project-brain/context-builder": "0.2.0-beta.1",
+    "@project-brain/engine": "0.2.0-beta.1",
+    "@project-brain/graph": "0.2.0-beta.1",
     "@modelcontextprotocol/sdk": "^1.26.0"
   },
   "devDependencies": {
@@ -35,5 +32,7 @@
   ],
   "engines": {
     "node": ">=20"
-  }
+  },
+  "private": true,
+  "license": "MIT"
 }

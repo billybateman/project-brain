@@ -1,38 +1,35 @@
 {
   "name": "project-brain",
-  "version": "0.1.0",
+  "version": "0.2.0-beta.1",
   "description": "Repository intelligence platform for AI coding agents",
   "bin": {
     "project-brain": "./bin/project-brain.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "publishConfig": {
-    "access": "public"
-  },
   "scripts": {
     "build": "node ../../scripts/build.cjs",
     "dev": "tsx watch src/index.ts",
     "lint": "eslint src/"
   },
   "dependencies": {
-    "@project-brain/types": "0.1.0",
-    "@project-brain/shared": "0.1.0",
-    "@project-brain/scanner": "0.1.0",
-    "@project-brain/graph": "0.1.0",
-    "@project-brain/git-intelligence": "0.1.0",
-    "@project-brain/context-builder": "0.1.0",
-    "@project-brain/instructions": "0.1.0",
-    "@project-brain/hooks": "0.1.0",
-    "@project-brain/installer": "0.1.0",
-    "@project-brain/parser": "0.1.0",
+    "@project-brain/types": "0.2.0-beta.1",
+    "@project-brain/shared": "0.2.0-beta.1",
+    "@project-brain/scanner": "0.2.0-beta.1",
+    "@project-brain/graph": "0.2.0-beta.1",
+    "@project-brain/git-intelligence": "0.2.0-beta.1",
+    "@project-brain/context-builder": "0.2.0-beta.1",
+    "@project-brain/instructions": "0.2.0-beta.1",
+    "@project-brain/hooks": "0.2.0-beta.1",
+    "@project-brain/installer": "0.2.0-beta.1",
+    "@project-brain/parser": "0.2.0-beta.1",
     "chokidar": "^3.6.0",
     "commander": "^11.1.0",
     "fs-extra": "^11.2.0",
-    "zod": "^3.22.0",
+    "zod": "^4.6.7",
     "chalk": "^4.1.2",
     "inquirer": "^8.2.6",
-    "@project-brain/engine": "0.1.0"
+    "@project-brain/engine": "0.2.0-beta.1"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
@@ -46,5 +43,7 @@
   ],
   "engines": {
     "node": ">=20"
-  }
+  },
+  "private": true,
+  "license": "MIT"
 }

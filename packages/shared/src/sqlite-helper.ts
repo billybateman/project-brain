@@ -8,7 +8,8 @@ export class SQLiteHelper {
 
   constructor(dbPath: string) {
     fs.ensureDirSync(path.dirname(dbPath));
-    const sqlite = require("sqlite3") as typeof sqlite3;
+    let sqlite:typeof sqlite3;
+    try { sqlite = require("sqlite3") as typeof sqlite3; } catch { throw new Error("Optional SQLite projection requires a separately installed sqlite3 adapter. JSON intelligence remains available."); }
     this.db = new sqlite.Database(dbPath);
   }
 

@@ -39,7 +39,7 @@ export class HookInstaller {
         'elif command -v project-brain >/dev/null 2>&1; then',
         '  project-brain ' + command + ' || echo "Project Brain hook failed" >&2',
         'else',
-        '  echo "Project Brain not installed locally or globally; run npm install -D project-brain" >&2',
+        '  echo "Project Brain not installed locally or globally; install the verified Project Brain beta package" >&2',
         'fi',
         end
       ].join("\n");
