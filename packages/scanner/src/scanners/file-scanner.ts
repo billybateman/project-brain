@@ -21,6 +21,7 @@ export interface FileScanOptions {
   brainDir?: string;
   includePatterns?: string[];
   excludePatterns?: string[];
+  previousFiles?: Record<string, FileInfo>;
 }
 const excluded = new Set(["node_modules", "dist", "build", ".next", ".git", ".project-brain", "vendor", "__pycache__", ".venv", "target", "coverage", ".patches"]);
 const secret = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.pypirc|id_rsa|id_ed25519|.*\.(?:pem|key|p12|pfx))$/i;
@@ -71,7 +72,13 @@ export class FileScanner {
       if (options.since && stat.mtimeMs < options.since) continue;
       const ext = path.extname(file).slice(1).toLowerCase();
       const bytes = await fs.readFile(file);
-      const info: FileInfo = { path:file, type:this.detectType(path.basename(file),ext), extension:ext,size:stat.size, imports:[], exports:[], contentHash:createHash("sha256").update(bytes).digest("hex"), modifiedAt:stat.mtimeMs };
+      const contentHash=createHash("sha256").update(bytes).digest("hex");
+      const previous=options.previousFiles?.[file];
+      if(previous?.contentHash===contentHash && previous.path===file && Array.isArray(previous.imports) && Array.isArray(previous.exports)) {
+        files.set(file,{...previous,size:stat.size,modifiedAt:stat.mtimeMs});
+        continue;
+      }
+      const info: FileInfo = { path:file, type:this.detectType(path.basename(file),ext), extension:ext,size:stat.size, imports:[], exports:[], contentHash, modifiedAt:stat.mtimeMs };
       if (["ts","tsx","js","jsx","mts","cts","mjs","cjs"].includes(ext)) {
         const source = ts.createSourceFile(file,bytes.toString("utf8"),ts.ScriptTarget.Latest,true);
         ts.forEachChild(source,node => {

@@ -32,7 +32,7 @@ export class RouteScanner {
     const unique: RouteScanResult["routes"] = [];
     const seen = new Set<string>();
     for (const r of results) {
-      const key = `${r.framework}::${r.route}::${r.method}`;
+      const key = `${r.framework}::${r.route}::${r.method}::${r.file}`;
       if (!seen.has(key)) {
         seen.add(key);
         unique.push(r);

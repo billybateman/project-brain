@@ -8,7 +8,8 @@ This branch centralizes the CLI, installer, and MCP refresh lifecycle around
 Run from the target repository root after installing the new CLI locally:
 
 - `project-brain init` — initialize configuration, intelligence, and optional hooks.
-- `project-brain update` or `project-brain sync` — compare repository content and Git HEAD with the last successful fingerprint; reuse a verified saved graph if unchanged, otherwise rebuild the derived maps.
+- `project-brain update` or `project-brain sync` — compare repository content and Git HEAD with the last successful fingerprint; reuse a verified saved graph if unchanged, otherwise re-extract changed files and regenerate derived maps.
+- `project-brain diff --json` — inspect added, modified and deleted files since the last saved graph without changing the index.
 - `project-brain rebuild` or `project-brain update --force` — force a full derived intelligence scan. These do not erase the knowledge directory before scanning.
 - `project-brain scan --json` — full scan with JSON output; `--output <path>` writes the graph to a chosen path.
 - `project-brain watch` — foreground monitoring with an initial refresh and debounced synchronization.
@@ -16,6 +17,38 @@ Run from the target repository root after installing the new CLI locally:
 - `project-brain doctor` — check configuration, graph freshness, hooks and instruction files.
 - `project-brain context "your task" --json` — refresh when needed and return task context using the same persisted graph as MCP.
 - `project-brain-mcp` — start the standard stdio MCP server.
+
+## Incremental indexing and durable memory
+
+The engine saves extraction results indexed by file path and SHA-256 content hash
+in the configured cache directory. Unchanged files reuse previously extracted
+imports, exports, components, services, routes, APIs and other local entities.
+Additions and changes re-run those extractors; deletions remove the old entries.
+Renames are represented as a deletion and addition. Database analysis is
+recomputed when potentially schema-bearing files change, and dependencies and
+the global graph are rebuilt from the complete current inventory. File hashes
+are checked even for unchanged files; this is not an mtime-only shortcut.
+The cache can be discarded without losing project memory; the rebuild command
+bypasses it. Index statistics reflect extraction reuse, not total I/O.
+
+Explicit memory commands:
+
+```sh
+project-brain remember "Use the existing execution service" --kind decision
+project-brain remember "Preserve user-authored agent instructions" --kind rule
+project-brain memory list --json
+project-brain memory archive <entry-id>
+```
+
+Kinds: decision, rule, goal, issue, lesson, note. Memory is stored in
+`.project-brain/memory/entries.json` (or the configured brain directory); keep
+a private backup because the brain directory is normally ignored by Git.
+Only explicitly supplied entries are recorded. Do not store credentials or
+secret values. The task context returns relevant active memory as a separate
+data field, within a bounded character budget. MCP exposes active memory
+through the read-only get_memory tool. Archived entries remain available
+through memory list --all and are excluded from task context. No memory is
+erased during rebuild or derived-knowledge removal.
 
 ## Data safety
 
@@ -44,15 +77,12 @@ publishing.
 
 ## Known remaining work
 
-- A changed fingerprint currently triggers a full repository analysis; this is
-  a freshness-aware cache, not true per-file incremental extraction.
 - Background daemon lifecycle, automatic stale-lock recovery and transactionally
   versioned projections are future work.
 - SQL discovery handles common source DDL; it is not a live database introspector
   or exhaustive migration interpreter. ORM, framework, imports and relationship
   extraction still rely partly on heuristics.
 - SQLite remains an optional partial projection, not the authoritative store.
-- Persistent project memory CLI and token-budgeted semantic context ranking are
-  future work. Context uses heuristic relevance and repository-relative paths.
+- Token-budgeted semantic context ranking remains future work. Context and recorded memory selection use heuristic relevance and repository-relative paths.
 - Further coverage for watch events, custom Git hook managers, Windows, large
   repositories and schema validation is required.

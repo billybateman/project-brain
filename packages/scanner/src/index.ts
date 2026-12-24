@@ -119,3 +119,4 @@ export class Scanner {
     };
   }
 }
+export * from "./incremental";

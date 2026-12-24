@@ -1,7 +1,7 @@
 import fs from "fs-extra";
 import path from "path";
 import { KnowledgeGraph, Context, FeatureNode } from "@project-brain/types";
-import { IntelligenceEngine } from "@project-brain/engine";
+import { IntelligenceEngine, ProjectMemory } from "@project-brain/engine";
 import { FileScanner } from "@project-brain/scanner";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -49,11 +49,12 @@ export class MCPServer {
   async handleRequest(request: MCPToolRequest): Promise<MCPToolResponse> {
     try {
       const engine = await IntelligenceEngine.open(this.projectRoot);
+      if(request.tool==="get_memory") return {tool:request.tool,result:await new ProjectMemory(engine).list()};
       const { graph, history: historyData } = await engine.synchronize();
       const history = historyData.commits || historyData;
 
       switch (request.tool) {
-        case "get_context": return { tool: "get_context", result: await this.getContext(request.params, graph, history) };
+        case "get_context": return { tool: "get_context", result: { ...await this.getContext(request.params, graph, history), memory:await new ProjectMemory(engine).forContext(String(request.params.query||"")) } };
         case "get_feature": return { tool: "get_feature", result: await this.getFeature(request.params, graph) };
         case "get_route": return { tool: "get_route", result: await this.getRoute(request.params, graph) };
         case "get_api": return { tool: "get_api", result: await this.getApi(request.params, graph) };
@@ -170,6 +171,7 @@ export class MCPServer {
       definitions[name]={description,properties:parameter?{[parameter]:{type:"string"}}:{},required:parameter?[parameter]:[]};
     };
     add("get_context","Generate fresh repository context","query");
+    add("get_memory","Read active user-recorded project knowledge");
     add("get_feature","Find an indexed feature","name");
     add("get_route","Find a route","route");
     add("get_api","Find an API endpoint","endpoint");
