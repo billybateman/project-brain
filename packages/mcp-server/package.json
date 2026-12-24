@@ -1,26 +1,39 @@
 {
   "name": "@project-brain/mcp-server",
   "version": "0.1.0",
-  "publishConfig": { "access": "public" },
-
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "./dist/index.js",
-  "types": "./src/index.ts",
+  "types": "./dist/index.d.ts",
   "bin": {
-    "project-brain-mcp": "./dist/index.js"
+    "project-brain-mcp": "./dist/cli.js"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node ../../scripts/build.cjs",
     "dev": "tsc -w",
     "lint": "eslint src/"
   },
   "dependencies": {
-    "@project-brain/types": "*",
-    "@project-brain/shared": "*",
+    "@project-brain/types": "0.1.0",
+    "@project-brain/shared": "0.1.0",
     "fs-extra": "^11.2.0",
-    "zod": "^3.22.0"
+    "zod": "^3.22.0",
+    "@project-brain/scanner": "0.1.0",
+    "@project-brain/git-intelligence": "0.1.0",
+    "@project-brain/context-builder": "0.1.0",
+    "@project-brain/engine": "0.1.0",
+    "@project-brain/graph": "0.1.0",
+    "@modelcontextprotocol/sdk": "^1.26.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/fs-extra": "^11.0.4"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
   }
 }

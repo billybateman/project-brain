@@ -39,7 +39,7 @@ export async function driftCommand(): Promise<void> {
       if (change.type.includes("added")) {
         console.log(chalk.green(`  + ${typeStr} ${change.table}${change.column ? `.${change.column}` : ""}`));
       } else {
-        console.log(chalk.red(`  - ${typeStr} ${change.table}`));
+        console.log(chalk.red(`  - ${typeStr} ${change.table}${change.column ? "." + change.column : ""}`));
       }
     });
     console.log("");

@@ -1,21 +1,20 @@
 name: CI
-
 on:
   push:
-    branches: [main]
+    branches: [main, "develop/**"]
   pull_request:
     branches: [main]
-
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: "npm"
-      - run: npm install
-      - run: npx tsc --noEmit
-      - run: npm run build
-      - run: npm test 2>/dev/null || echo "No tests yet"
+          node-version: ${{ matrix.node-version }}
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run release -- --check

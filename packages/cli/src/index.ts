@@ -20,7 +20,7 @@ const program = new Command();
 program
   .name("project-brain")
   .description("Repository intelligence platform for AI coding agents")
-  .version("0.1.0");
+  .version(require("../package.json").version);
 
 program
   .command("init")
@@ -63,7 +63,7 @@ program
 program
   .command("update")
   .description("Manually update knowledge graph and history")
-  .option("--force", "Force clean re-scan", false)
+  .option("--force", "Force complete re-scan without deleting previous knowledge", false)
   .action(updateCommand);
 
 program.command("sync").description("Synchronize repository intelligence").action(updateCommand);

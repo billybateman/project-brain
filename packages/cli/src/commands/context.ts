@@ -2,7 +2,7 @@ import { IntelligenceEngine } from "@project-brain/engine";
 import { ContextBuilder } from "@project-brain/context-builder";
 export interface ContextOptions { json?: boolean; }
 export async function contextCommand(query: string, options: ContextOptions = {}): Promise<void> {
-  const { graph, history } = await (await IntelligenceEngine.open()).synchronize({ instructions: false });
+  const { graph, history } = await (await IntelligenceEngine.open()).synchronize();
   const ctx = await new ContextBuilder(graph, history.commits).buildContext(query);
   if (options.json) console.log(JSON.stringify(ctx, null, 2));
   else {

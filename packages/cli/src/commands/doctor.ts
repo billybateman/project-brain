@@ -1,6 +1,7 @@
 import path from "path";
 import fs from "fs-extra";
 import chalk from "chalk";
+import { IntelligenceEngine } from "@project-brain/engine";
 import { HookInstaller } from "@project-brain/hooks";
 import { ConfigLoader } from "@project-brain/shared";
 
@@ -34,6 +35,12 @@ export async function doctorCommand(): Promise<void> {
     check("Knowledge Files", missingFiles.length === 0, missingFiles.length > 0 ? `Missing: ${missingFiles.join(", ")}` : undefined);
   }
 
+  if (brainExists) {
+    const engine = await IntelligenceEngine.open(projectRoot);
+    const { state, consistent } = await engine.readStatus();
+    const current = consistent && state.fingerprint === await engine.fingerprint();
+    check("Intelligence freshness", current, "Run project-brain rebuild.");
+  }
   const hooksInstaller = new HookInstaller(projectRoot);
   const hooks = await hooksInstaller.list();
   const allHooksInstalled = !config.installGitHooks || hooks.every(h => h.installed);

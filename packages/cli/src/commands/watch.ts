@@ -12,7 +12,7 @@ export async function watchCommand(): Promise<void> {
     pending = false;
     running = true;
     try {
-      await engine.synchronize({});
+      await (await IntelligenceEngine.open(engine.root)).synchronize({});
       console.log("Knowledge synchronized.");
     } catch (error) { console.error("Update failed:", error); }
     finally { running = false; if (pending && !stopped) queue(); }

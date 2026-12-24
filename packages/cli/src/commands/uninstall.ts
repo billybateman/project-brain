@@ -3,6 +3,7 @@ import path from "path";
 import fs from "fs-extra";
 import inquirer from "inquirer";
 import { ConfigLoader } from "@project-brain/shared";
+import { IntelligenceEngine } from "@project-brain/engine";
 import { InstructionGenerator } from "@project-brain/instructions";
 import { HookInstaller } from "@project-brain/hooks";
 
@@ -20,7 +21,7 @@ export async function uninstallCommand(): Promise<void> {
     {
       type: "confirm",
       name: "confirm",
-      message: chalk.red.bold("Are you sure you want to remove all Project Brain data and hooks?"),
+      message: chalk.red.bold("Remove derived Project Brain knowledge and managed hooks/instructions? Memory and history are preserved."),
       default: false
     }
   ]);
@@ -31,12 +32,12 @@ export async function uninstallCommand(): Promise<void> {
   }
 
   console.log(chalk.blue("Removing intelligence layer..."));
-  await fs.remove(brainDir);
-  await fs.remove(path.join(projectRoot, "brain.config.json"));
+  const engine = await IntelligenceEngine.open(projectRoot);
+  await engine.removeDerivedKnowledge();
 
   console.log(chalk.blue("Removing Git hooks..."));
   const hooksInstaller = new HookInstaller(projectRoot);
-  await hooksInstaller.uninstall();
+  if (config.installGitHooks) await hooksInstaller.uninstall();
 
   console.log(chalk.blue("Removing agent instruction files..."));
   await new InstructionGenerator().removeManaged(projectRoot);
