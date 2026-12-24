@@ -2,7 +2,7 @@ import fs from "fs-extra";
 import path from "path";
 import { execFileSync } from "child_process";
 import { createHash, randomUUID } from "crypto";
-import { Scanner, FileScanner, normalizePath } from "@project-brain/scanner";
+import { IncrementalScanner, FileScanner, normalizePath, IndexCache, IndexStats, INDEX_VERSION } from "@project-brain/scanner";
 import { KnowledgeGraphBuilder } from "@project-brain/graph";
 import { GitIntelligence } from "@project-brain/git-intelligence";
 import { ConfigLoader, BrainConfig, validatePaths } from "@project-brain/shared";
@@ -29,6 +29,7 @@ export class IntelligenceEngine {
   get knowledgeDir() { return path.join(this.brainDir, this.config.knowledgeDir); }
   get graphPath() { return path.join(this.knowledgeDir, "knowledge-graph.json"); }
   get statePath() { return path.join(this.brainDir, "state.json"); }
+  get indexPath() { return path.join(this.brainDir,this.config.cacheDir,"file-index.json"); }
 
   async withLock<T>(fn: () => Promise<T>): Promise<T> {
     await fs.ensureDir(this.brainDir);
@@ -78,11 +79,14 @@ export class IntelligenceEngine {
     return this.withLock(async () => {
       const fingerprint = await this.fingerprint();
       const previous = await this.readStatus();
-      if (!options.force && !options.sqlite && previous.consistent && previous.state.fingerprint === fingerprint) {
+      if (!options.force && !options.sqlite && previous.consistent && previous.state.indexVersion === INDEX_VERSION && previous.state.fingerprint === fingerprint) {
         const history = await fs.readJson(path.join(this.brainDir, this.config.historyDir, "commits.json"));
-        return { graph: previous.graph as Awaited<ReturnType<KnowledgeGraphBuilder["build"]>>, history };
+        const total=Object.keys(previous.graph.files||{}).length;
+        const stats:IndexStats={total,indexed:0,reused:total,added:0,modified:0,deleted:0,databaseRebuilt:false};
+        return { graph: previous.graph as Awaited<ReturnType<KnowledgeGraphBuilder["build"]>>, history, stats };
       }
-      const scan = await new Scanner().scan(this.root,this.config);
+      const cache:IndexCache|undefined = options.force ? undefined : await fs.readJson(this.indexPath).catch(()=>undefined);
+      const {scan,cache:nextCache,stats}=await new IncrementalScanner().scan(this.root,this.config,cache);
       const abs = (p:string) => normalizePath(path.relative(this.root,p));
       const files = new Map(Object.entries(scan.files).map(([file, info]) => [abs(file), { ...info, path:abs(file), id:abs(file) }]));
       const ids = new Set(files.keys());
@@ -138,14 +142,31 @@ export class IntelligenceEngine {
           } finally { await db.close(); }
         }
         if (fingerprint !== await this.fingerprint()) throw new Error("Repository changed before synchronization completed; retry.");
+        await writeJsonAtomic(this.indexPath,nextCache);
         await writeJsonAtomic(this.graphPath, graph);
-        await writeJsonAtomic(this.statePath, { status: "current", revision: (graph as any).revision, updatedAt: graph.generatedAt, fingerprint });
-        return { graph, history };
+        await writeJsonAtomic(this.statePath, { status: "current", revision: (graph as any).revision, updatedAt: graph.generatedAt, fingerprint, indexVersion:INDEX_VERSION, indexStats:stats });
+        return { graph, history, stats };
       } catch (error) {
         await writeJsonAtomic(this.statePath, { status: "failed", error: String(error) });
         throw error;
       }
     });
+  }
+
+  async diff():Promise<{added:string[];modified:string[];deleted:string[];unchanged:number}> {
+    const {graph}=await this.readStatus();
+    const prior=graph?.files||{};
+    const added:string[]=[],modified:string[]=[],seen=new Set<string>();
+    let unchanged=0;
+    for(const file of await new FileScanner().inventory(this.root,this.config)) {
+      const relative=normalizePath(path.relative(this.root,file));
+      seen.add(relative);
+      const hash=createHash("sha256").update(await fs.readFile(file)).digest("hex");
+      if(!Object.prototype.hasOwnProperty.call(prior,relative)) added.push(relative);
+      else if(prior[relative].contentHash!==hash) modified.push(relative);
+      else unchanged++;
+    }
+    return {added,modified,deleted:Object.keys(prior).filter(file=>!seen.has(file)).sort(),unchanged};
   }
 
   async removeDerivedKnowledge(): Promise<void> {
@@ -154,13 +175,14 @@ export class IntelligenceEngine {
         await fs.remove(path.join(this.knowledgeDir,name));
       }
       await fs.remove(this.statePath);
+      await fs.remove(this.indexPath);
     });
   }
 
   async readStatus() {
     const state = await fs.readJson(this.statePath).catch(() => ({ status: "unknown" }));
     const graph = await fs.readJson(this.graphPath).catch(() => null);
-    let consistent = Boolean(graph && state.status === "current" && graph.revision === state.revision);
+    let consistent = Boolean(graph && state.status === "current" && state.indexVersion === INDEX_VERSION && graph.revision === state.revision);
     if (consistent) {
       for (const [name,key] of Object.entries({"files.json":"files","features.json":"features","routes.json":"routes","apis.json":"apis","database.json":"database","relationships.json":"relationships","dependencies.json":"dependencies","components.json":"components","tests.json":"tests","services.json":"services","utilities.json":"utilities","hooks.json":"hooks","generic.json":"generic"})) {
         const artifact = await fs.readJson(path.join(this.knowledgeDir,name)).catch(()=>null);
@@ -172,3 +194,4 @@ export class IntelligenceEngine {
     return { state, graph, consistent };
   }
 }
+export * from "./memory";

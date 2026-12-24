@@ -10,5 +10,6 @@ export async function statusCommand(): Promise<void> {
     console.log(key + ": " + (graph[key]?.length || 0));
   }
   console.log("Files: " + Object.keys(graph.files || {}).length);
+  if (state.indexStats) console.log("Last index: " + state.indexStats.indexed + " indexed, " + state.indexStats.reused + " reused, " + state.indexStats.deleted + " removed");
   if (!fresh) process.exitCode = 1;
 }

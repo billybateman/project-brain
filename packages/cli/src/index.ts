@@ -14,6 +14,8 @@ import { graphCommand } from "./commands/graph";
 import { driftCommand } from "./commands/drift";
 import { uninstallCommand } from "./commands/uninstall";
 import { lintCommand } from "./commands/lint";
+import { IntelligenceEngine } from "@project-brain/engine";
+import { rememberCommand, memoryListCommand, memoryArchiveCommand } from "./commands/memory";
 
 const program = new Command();
 
@@ -105,5 +107,19 @@ program
   .command("lint")
   .description("Lint the repository architecture for issues")
   .action(lintCommand);
+
+program.command("diff").description("Show source changes since the last saved intelligence graph").option("--json").action(async (options:{json?:boolean})=>{
+  const changes=await (await IntelligenceEngine.open()).diff();
+  if(options.json) console.log(JSON.stringify(changes,null,2));
+  else {
+    for(const kind of ["added","modified","deleted"] as const) for(const file of changes[kind]) console.log(kind+": "+file);
+    console.log(changes.unchanged+" unchanged files");
+  }
+});
+
+program.command("remember <text>").description("Record explicit durable project knowledge").option("--kind <kind>", "decision, rule, goal, issue, lesson or note", "note").action(rememberCommand);
+const memory = program.command("memory").description("Manage durable project knowledge");
+memory.command("list").description("List saved entries").option("--kind <kind>").option("--all","Include archived entries").option("--json").action(memoryListCommand);
+memory.command("archive <id>").description("Archive a saved entry").action(memoryArchiveCommand);
 
 program.parseAsync().catch(error => { console.error(error); process.exitCode = 1; });

@@ -36,7 +36,10 @@ export function validatePaths(config: BrainConfig): BrainConfig {
     if (!value || path.isAbsolute(value) || value.split(/[\\/]/).some((p: string) => p === ".." || p === "." || !p)) throw new Error("Unsafe configuration path: " + key);
   }
   const directories = [config.knowledgeDir, config.historyDir, config.cacheDir].map((p) => path.normalize(p));
-  if (new Set(directories).size !== directories.length) throw new Error("Knowledge, history and cache directories must be distinct.");
+  const reserved = [...directories, "memory"];
+  for(let i=0;i<reserved.length;i++) for(let j=i+1;j<reserved.length;j++) {
+    if(reserved[i]===reserved[j]||reserved[i].startsWith(reserved[j]+path.sep)||reserved[j].startsWith(reserved[i]+path.sep)) throw new Error("Knowledge, history, cache and memory directories must not overlap.");
+  }
   return config;
 }
 

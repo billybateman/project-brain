@@ -39,6 +39,7 @@ This project uses Project Brain for repository intelligence.
 1. Always check \`.project-brain/knowledge/\` for current architecture.
 2. Use \`project-brain context "your task"\` to get relevant files.
 3. Follow existing patterns and update knowledge after changes.
+4. Use project-brain memory list to review manually recorded decisions before structural changes.
 `;
   }
 
@@ -46,6 +47,7 @@ This project uses Project Brain for repository intelligence.
     return `# Project Brain - AGENTS.md
 Follow the project architecture defined in \`.project-brain/knowledge/\`.
 Run \`project-brain update\` after structural changes.
+Review recorded project memory with \`project-brain memory list\`.
 `;
   }
 
