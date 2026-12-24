@@ -17,7 +17,7 @@ import { GenericScanner, GenericScanResult } from "./scanners/generic-scanner";
 import type { ScanResult } from "./index";
 
 // Bump this whenever extraction semantics change. A different cache version forces reindexing.
-export const INDEX_VERSION = 2;
+export const INDEX_VERSION = 3;
 interface Entities {
   routes: RouteScanResult["routes"];
   apis: ApiScanResult["apis"];
@@ -36,7 +36,7 @@ const keys=Object.keys(empty()) as (keyof Entities)[];
 function usable(entry:unknown,file:string):entry is Entry {
   if(!entry||typeof entry!=="object") return false;
   const e=entry as Entry;
-  return Boolean(e.file?.path===file && typeof e.file.contentHash==="string" && Array.isArray(e.file.imports) && Array.isArray(e.file.exports) && Array.isArray(e.file.symbols) && e.entities && keys.every(k=>Array.isArray(e.entities[k]) && e.entities[k].every(item=>item && item.file===file)));
+  return Boolean(e.file?.path===file && typeof e.file.contentHash==="string" && Array.isArray(e.file.imports) && Array.isArray(e.file.exports) && Array.isArray(e.file.symbols) && Array.isArray(e.file.databaseReferences) && e.entities && keys.every(k=>Array.isArray(e.entities[k]) && e.entities[k].every(item=>item && item.file===file)));
 }
 export class IncrementalScanner {
   async scan(projectRoot:string, options:FileScanOptions={}, previous?:IndexCache):Promise<{scan:ScanResult;cache:IndexCache;stats:IndexStats}> {
@@ -73,7 +73,7 @@ export class IncrementalScanner {
         (entries[item.file].entities[key] as Array<typeof item>).push(item);
       }
     }
-    const databaseRebuilt=!valid||[...changed,...deleted].some(file=>/\.(prisma|sql|ts|js|php)$/i.test(file));
+    const databaseRebuilt=!valid||[...changed,...deleted].some(file=>/\.(prisma|sql|ts|tsx|mts|cts|js|jsx|mjs|cjs|php)$/i.test(file));
     const database=databaseRebuilt?(await new DbScanner().scan(root,paths)).tables:previous!.database;
     const dependencies=(await new DependencyScanner().scan(root,paths)).dependencies;
     const merged=empty();

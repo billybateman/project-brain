@@ -11,6 +11,7 @@ export const ProjectFileSchema = z.object({
   exports: z.array(z.string()).default([]),
   importSpecifiers: z.array(z.string()).default([]),
   symbols: z.array(IndexedSymbolSchema).default([]),
+  databaseReferences: z.array(z.object({table:z.string(),line:z.number(),kind:z.string()})).default([]),
   relatedFiles: z.array(z.string()).default([]),
   lastModified: z.string().datetime().optional(),
   size: z.number().optional(),
@@ -52,6 +53,10 @@ export type ApiNode = z.infer<typeof ApiNodeSchema>;
 export const DatabaseNodeSchema = z.object({
   id: z.string(),
   table: z.string(),
+  sources: z.array(z.string()).default([]),
+  changes: z.array(z.object({file:z.string(),operation:z.string()})).default([]),
+  foreignKeys: z.array(z.object({name:z.string().optional(),columns:z.array(z.string()),targetTable:z.string(),targetColumns:z.array(z.string())})).default([]),
+  referencedBy: z.array(z.object({file:z.string(),line:z.number(),kind:z.string()})).default([]),
   columns: z.array(z.object({
     name: z.string(),
     type: z.string(),
@@ -68,7 +73,7 @@ export const DatabaseNodeSchema = z.object({
     unique: z.boolean().default(false),
   })).default([]),
   relationships: z.array(z.object({
-    type: z.enum(["one-to-one", "one-to-many", "many-to-many"]),
+    type: z.enum(["one-to-one", "one-to-many", "many-to-one", "many-to-many"]),
     targetTable: z.string(),
     sourceColumn: z.string(),
     targetColumn: z.string(),

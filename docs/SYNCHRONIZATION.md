@@ -139,12 +139,54 @@ files. An unknown target returns no targets; absence of results does not prove
 absence of runtime impact. MCP exposes find_existing, get_impact_analysis,
 get_related_files and get_context against freshly synchronized knowledge.
 
+## Database intelligence
+
+```sh
+project-brain context "tasks schema" --json
+project-brain impact "table:tasks"
+project-brain snapshots
+project-brain drift
+```
+
+Database entries include column metadata, named indexes, grouped foreign
+keys (including composite keys), source paths, changes observed in source DDL,
+and candidate usage locations. The graph preserves foreign-key edges and
+source-file references; it no longer infers database usage just because an
+API path or service name contains a table name. Impact traverses incoming
+foreign keys and follows indexed imports from the schema and usage files
+to discover candidate affected callers, API files and tests. The explicit
+`table:` prefix keeps table targets distinct from file and symbol targets.
+
+The scanner handles common CREATE TABLE, CREATE/DROP INDEX, ALTER TABLE
+(add/drop/rename columns, add/drop named constraints, simple type and
+nullability changes), and DROP TABLE statements. It replays eligible SQL
+files in lexicographic path order and skips conventional down/rollback SQL
+paths. Migration evidence records recognized operations for surviving tables;
+it is not an applied migration ledger. It also recognizes common declarative
+Prisma models, Drizzle table builders, TypeORM entity decorators, Knex
+createTable callbacks and Laravel Schema::create callbacks. SQL takes
+precedence when a matching ORM declaration exists, with ORM source paths
+retained as provenance. A dropped SQL table is not resurrected by an ORM
+declaration.
+
+Literal SQL strings and conventional Knex/table calls are candidate usage
+evidence with source line numbers; imported schema files may connect callers
+through the static file graph. The result is not a runtime query trace.
+Schema snapshots and drift commands synchronize before reading; drift
+includes index and foreign-key changes.
+
+Limitations: identifiers are currently normalized to lowercase, independent
+schemas/databases with identical names may collide, SQL lexicographic order
+is not a migration runner, and unusual rollback conventions, conditional DDL,
+stored routines, ORM decorators/relationships across files, migration
+functions and dynamic SQL are incomplete. No database is connected to or
+modified. Always inspect source migrations and verify against a staging
+database before making schema changes.
+
 ## Known remaining work
 
 - Native service registration/restart after reboot, log rotation and transactional SQLite projections remain future work.
-- SQL discovery handles common source DDL; it is not a live database introspector
-  or exhaustive migration interpreter. ORM, framework, imports and relationship
-  extraction still rely partly on heuristics.
+- Database discovery is source-based; live introspection, dialect-specific migration interpretation and richer cross-file ORM relationship resolution remain future work.
 - SQLite remains an optional partial projection, not the authoritative store.
 - Token-budgeted semantic/embedding ranking remains future work. Context and recorded memory selection use heuristic relevance and repository-relative paths.
 - Further coverage for watch events, custom Git hook managers, Windows, large

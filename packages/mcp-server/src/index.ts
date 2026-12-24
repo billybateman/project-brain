@@ -171,7 +171,7 @@ export class MCPServer {
     add("get_history","Retrieve recent Git commits");
     add("get_related_files","Find indexed related files","file");
     add("search_code","Search eligible source files","query");
-    add("get_impact_analysis","Trace static file dependencies and transitive dependents for a file or exact symbol","target");
+    add("get_impact_analysis","Trace static dependencies and transitive dependents for a file, exact symbol or table:<name>","target");
     add("get_history_summary","Summarize feature history");
     add("get_graph","Return Mermaid relationship graph");
     server.setRequestHandler(ListToolsRequestSchema,async()=>({tools:Object.entries(definitions).map(([name,d])=>({name,description:d.description,inputSchema:{type:"object" as const,properties:d.properties,required:d.required,additionalProperties:false}}))}));
