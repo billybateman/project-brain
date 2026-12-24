@@ -1,5 +1,5 @@
 import path from "path";
-import { FileScanResult, FileScanOptions } from "./scanners/file-scanner";
+import { FileScanResult, FileScanOptions, FileInfo } from "./scanners/file-scanner";
 import { RouteScanResult } from "./scanners/route-scanner";
 import { ApiScanResult } from "./scanners/api-scanner";
 import { DbScanResult } from "./scanners/db-scanner";
@@ -32,7 +32,7 @@ export * from "./scanners/rust-scanner";
 export * from "./scanners/generic-scanner";
 
 export interface ScanResult {
-  files: Record<string, { path: string; type: string; extension: string; size: number }>;
+  files: Record<string, FileInfo>;
   routes: RouteScanResult["routes"];
   apis: ApiScanResult["apis"];
   database: DbScanResult["tables"];
@@ -44,6 +44,7 @@ export interface ScanResult {
   hooks: HookScanResult["hooks"];
   generic: GenericScanResult["entities"];
   framework?: string;
+  frameworks?: string[];
   language?: string;
 }
 
@@ -72,7 +73,7 @@ export class Scanner {
       componentScanner.scan(projectRoot, filePaths),
       testScanner.scan(projectRoot, filePaths),
       dbScanner.scan(projectRoot, filePaths),
-      dependencyScanner.scan(projectRoot),
+      dependencyScanner.scan(projectRoot,filePaths),
       serviceScanner.scan(projectRoot, filePaths),
       pythonScanner.scan(projectRoot, filePaths),
       phpScanner.scan(projectRoot, filePaths),
@@ -120,3 +121,5 @@ export class Scanner {
   }
 }
 export * from "./incremental";
+
+export * from "./module-resolution";

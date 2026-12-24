@@ -36,6 +36,7 @@ export class KnowledgeGraphBuilder {
     return {
       generatedAt: new Date().toISOString(),
       projectRoot: "",
+      frameworks: [],
       features: featureNodes,
       routes: routes as any,
       apis: apis as any,

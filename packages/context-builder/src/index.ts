@@ -2,6 +2,9 @@ import { Intent, KnowledgeGraph, Commit, ProjectFile, RouteNode, ApiNode, Databa
 import { JsonHelper } from "@project-brain/shared";
 import { detectIntent as detectIntentRaw, resolveFeature, ParsedIntent } from "./intent";
 import { resolveRelatedFiles } from "./related";
+import { terms, rankFiles, findExisting, FileEvidence, SymbolMatch } from "./architecture";
+export * from "./architecture";
+export { resolveRelatedFiles } from "./related";
 
 export interface BuiltContext {
   query: string;
@@ -16,6 +19,8 @@ export interface BuiltContext {
   history: Commit[];
   relatedFiles: string[];
   scope: string;
+  evidence: FileEvidence[];
+  existingImplementations: SymbolMatch[];
 }
 
 export class ContextBuilder {
@@ -32,12 +37,12 @@ export class ContextBuilder {
   }
 
   resolveFeature(intent: ParsedIntent): any[] {
-    const tokens = intent.keywords.map(k => k.replace(/[^a-z0-9]/g,"")).filter(Boolean);
+    const tokens = terms(intent.query);
     return (this.graph.features || []).map(feature => {
-      const text = [feature.name, feature.folder, ...(feature.pages||[]), ...(feature.services||[]), ...(feature.components||[]), ...(feature.routes||[]), ...(feature.apis||[])].join(" ").toLowerCase();
-      const score = tokens.reduce((sum,k) => sum + (text.includes(k) ? 1 : 0), 0) + (intent.feature === feature.name ? 2 : 0);
+      const text = new Set(terms([feature.name, feature.folder, ...(feature.pages||[]), ...(feature.services||[]), ...(feature.components||[]), ...(feature.routes||[]), ...(feature.apis||[])].join(" ")));
+      const score = tokens.reduce((sum,k) => sum + (text.has(k) ? 1 : 0), 0);
       return {feature,score};
-    }).filter(item=>item.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(item=>item.feature);
+    }).filter(item=>item.score>0).sort((a,b)=>b.score-a.score||a.feature.name.localeCompare(b.feature.name)).slice(0,3).map(item=>item.feature);
   }
 
   resolveFiles(featureNodes: any[]): string[] {
@@ -109,28 +114,22 @@ export class ContextBuilder {
     const intent = this.detectIntent(query);
     const featureNodes = this.resolveFeature(intent);
 
-    let files = this.resolveFiles(featureNodes);
-    const keywords = intent.keywords.map(k=>k.replace(/[^a-z0-9]/g,"")).filter(Boolean);
-    const index = this.graph.files || {};
-    const ranked = Object.entries(index).map(([file,info])=>({
-      file, score: keywords.reduce((sum,k)=>sum+(file.toLowerCase().includes(k)?3:0)+((info.exports||[]).some(e=>e.toLowerCase().includes(k))?2:0),0)
-    })).filter(item=>item.score>0).sort((a,b)=>b.score-a.score);
-    files = [...new Set([...ranked.map(r=>r.file),...files])];
+    const limit=Number.isFinite(options.maxFiles)?Math.max(0,Math.min(100,Math.floor(options.maxFiles!))):20;
+    const evidence=rankFiles(this.graph,query,this.resolveFiles(featureNodes)).slice(0,limit);
+    const files=evidence.map(item=>item.file);
     const routes = this.resolveRoutes(featureNodes);
     const apis = this.resolveApis(featureNodes);
     const tables = this.resolveTables(featureNodes);
     const tests = this.resolveTests(featureNodes);
     const history = featureNodes.length > 0 ? this.resolveHistory(featureNodes[0]?.name || "") : [];
 
-    if (files.length > (options.maxFiles || 20)) {
-        files = files.slice(0, options.maxFiles);
-    }
-
     const relatedFiles = resolveRelatedFiles(files, this.graph as any);
 
     return {
       query,
-      feature: featureNodes[0]?.name || intent.feature,
+      evidence,
+      existingImplementations:findExisting(this.graph,query),
+      feature: featureNodes[0]?.name,
       featureNodes,
       routes,
       apis,

@@ -1,11 +1,16 @@
 import { z } from "zod";
 
+export const IndexedSymbolSchema = z.object({name:z.string(),kind:z.string(),line:z.number().int().positive(),endLine:z.number().int().positive(),exported:z.boolean()});
+export type IndexedSymbol = z.infer<typeof IndexedSymbolSchema>;
+
 export const ProjectFileSchema = z.object({
   id: z.string(),
   path: z.string(),
   type: z.enum(["page", "component", "service", "controller", "model", "migration", "test", "config", "middleware", "utility", "hook", "lib", "api", "schema", "route", "sql", "unknown"]),
   imports: z.array(z.string()).default([]),
   exports: z.array(z.string()).default([]),
+  importSpecifiers: z.array(z.string()).default([]),
+  symbols: z.array(IndexedSymbolSchema).default([]),
   relatedFiles: z.array(z.string()).default([]),
   lastModified: z.string().datetime().optional(),
   size: z.number().optional(),
@@ -123,6 +128,7 @@ export const DependencySchema = z.object({
   version: z.string(),
   source: z.enum(["package.json", "bun.lock", "yarn.lock", "composer.json", "go.mod", "cargo.toml", "unknown"]).optional(),
   dependencies: z.array(z.string()).default([]),
+  manifest: z.string().optional(),
 });
 
 export type Dependency = z.infer<typeof DependencySchema>;
@@ -131,6 +137,7 @@ export const KnowledgeGraphSchema = z.object({
   generatedAt: z.string().datetime(),
   projectRoot: z.string(),
   framework: z.string().optional(),
+  frameworks: z.array(z.string()).default([]),
   language: z.string().optional(),
   features: z.array(FeatureNodeSchema).default([]),
   routes: z.array(RouteNodeSchema).default([]),
@@ -149,6 +156,8 @@ export type KnowledgeGraph = z.infer<typeof KnowledgeGraphSchema>;
 
 export const ContextSchema = z.object({
   query: z.string(),
+  evidence: z.array(z.object({file:z.string(),score:z.number(),reasons:z.array(z.string())})).default([]),
+  existingImplementations: z.array(IndexedSymbolSchema.extend({file:z.string(),score:z.number(),matchedTerms:z.array(z.string())})).default([]),
   feature: z.string().optional(),
   featureNodes: z.array(FeatureNodeSchema).default([]),
   routes: z.array(RouteNodeSchema).default([]),

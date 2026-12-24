@@ -40,6 +40,8 @@ This project uses Project Brain for repository intelligence.
 2. Use \`project-brain context "your task"\` to get relevant files.
 3. Follow existing patterns and update knowledge after changes.
 4. Use project-brain memory list to review manually recorded decisions before structural changes.
+5. Before creating a new implementation, run project-brain find-existing with the intended symbol or capability; inspect candidate source files before deciding to reuse or extend them.
+6. Run project-brain impact with the file or exact symbol before changing shared code.
 `;
   }
 
@@ -48,6 +50,8 @@ This project uses Project Brain for repository intelligence.
 Follow the project architecture defined in \`.project-brain/knowledge/\`.
 Run \`project-brain update\` after structural changes.
 Review recorded project memory with \`project-brain memory list\`.
+Before adding functionality, run \`project-brain find-existing "capability"\` and inspect the matching declarations.
+Before editing shared code, run \`project-brain impact "file or symbol"\` and review affected tests.
 `;
   }
 
@@ -55,6 +59,8 @@ Review recorded project memory with \`project-brain memory list\`.
     return `# Project Brain Rules
 - Consult .project-brain/knowledge/ before coding.
 - Never guess file locations.
+- Search existing declarations with project-brain find-existing before creating new code.
+- Inspect static change impact with project-brain impact before editing shared code.
 - Update intelligence after modifications.
 `;
   }
@@ -72,6 +78,7 @@ You are working in a repository managed by Project Brain.
 1. Read the Knowledge Graph in \`.project-brain/knowledge/\` to understand the codebase.
 2. Use the available context files to identify Routes, APIs, and Database tables.
 3. Ensure all changes maintain architectural consistency.
+4. Use project-brain find-existing before adding new functionality and project-brain impact before changing shared code.
 `;
   }
 
@@ -83,6 +90,7 @@ You are working in a repository managed by Project Brain.
     return `# Windsurf Rules
 Use Project Brain intelligence to navigate the repository.
 Refer to \`.project-brain/knowledge/\` for feature and route maps.
+Use project-brain find-existing before creating new functionality, and project-brain impact before editing shared code.
 `;
   }
 

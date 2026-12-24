@@ -4,7 +4,7 @@ import { RevisionStore, RevisionBundle } from "./revisions";
 import path from "path";
 import { execFileSync } from "child_process";
 import { createHash, randomUUID } from "crypto";
-import { IncrementalScanner, FileScanner, normalizePath, IndexCache, IndexStats, INDEX_VERSION } from "@project-brain/scanner";
+import { IncrementalScanner, FileScanner, normalizePath, IndexCache, IndexStats, INDEX_VERSION, resolveLocalImports } from "@project-brain/scanner";
 import { KnowledgeGraphBuilder } from "@project-brain/graph";
 import { GitIntelligence } from "@project-brain/git-intelligence";
 import { ConfigLoader, BrainConfig, validatePaths } from "@project-brain/shared";
@@ -109,14 +109,9 @@ export class IntelligenceEngine {
       const {scan,cache:nextCache,stats}=await new IncrementalScanner().scan(this.root,this.config,cache);
       const abs = (p:string) => normalizePath(path.relative(this.root,p));
       const files = new Map(Object.entries(scan.files).map(([file, info]) => [abs(file), { ...info, path:abs(file), id:abs(file) }]));
-      const ids = new Set(files.keys());
-      for (const [file, info] of files) {
-        const imports: string[] = (info as any).imports || [];
-        (info as any).imports = imports.map(specifier => {
-          if (!specifier.startsWith(".") && !specifier.startsWith("@/")) return specifier;
-          const base = specifier.startsWith("@/") ? "src/" + specifier.slice(2) : path.posix.normalize(path.posix.join(path.posix.dirname(file),specifier));
-          return [base, ...[".ts",".tsx",".js",".jsx",".mts",".cts","/index.ts","/index.tsx","/index.js"].map(ext=>base+ext)].find(p=>ids.has(p)) || specifier;
-        });
+      const resolvedImports=await resolveLocalImports(this.root,files);
+      for(const [file,info] of files) {
+        Object.assign(info,{importSpecifiers:info.imports,imports:resolvedImports.get(file)||[]});
       }
       const normalize = (items: any[]) => items.map(item => ({ ...item, ...(typeof item.file === "string" ? { file:abs(item.file) } : {}), ...(typeof item.path === "string" && path.isAbsolute(item.path) ? { path:abs(item.path) } : {}) }));
       const routes = normalize(scan.routes).map(r=>({...r,id:"route:"+r.method+":"+r.route,path:r.file}));
@@ -129,7 +124,7 @@ export class IntelligenceEngine {
         components, tests, services, this.config
       );
       Object.assign(graph, {
-        projectRoot: ".", framework: scan.framework, language: scan.language,
+        projectRoot: ".", framework: scan.framework, frameworks:scan.frameworks, language: scan.language,
         dependencies: scan.dependencies, components, tests,
         services, utilities: normalize(scan.utilities), hooks: normalize(scan.hooks),
         generic: normalize(scan.generic), revision: randomUUID()

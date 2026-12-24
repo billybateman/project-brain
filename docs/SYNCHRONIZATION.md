@@ -104,6 +104,41 @@ explicitly separate and requires `--publish --confirm`, valid npm credentials,
 and manually coordinated version changes. Review the draft PR and CI before
 publishing.
 
+## Architecture-aware context
+
+```sh
+project-brain context "implement executeAgent" --json --max-files 10
+project-brain find-existing "executeAgent"
+project-brain impact "src/features/agents/agentService.ts"
+project-brain impact "AgentService.executeAgent"
+```
+
+Context ranks indexed paths, declarations, exports, route/API terms and
+matched features. The JSON includes scores and reasons, along with candidate
+existing declarations and their one-based source line ranges. Scores are
+heuristic, not probabilities; inspect the actual implementation before
+deciding whether to reuse it. Generic words are downweighted or ignored.
+The primary file limit defaults to 20 and does not limit separate metadata
+or project memory.
+
+JavaScript/TypeScript extraction covers named top-level declarations and
+class/interface members, static imports/re-exports and literal dynamic imports
+or require calls. Local edges resolve relative specifiers, common extensions,
+index files, and direct paths/baseUrl aliases from the nearest eligible
+tsconfig.json/jsconfig.json. Raw specifiers remain in importSpecifiers;
+imports contains resolved indexed files only. Package resolution, inherited
+tsconfig settings, bundler-specific aliases and nonliteral dynamic imports
+are not fully modeled. Monorepo package/composer manifests contribute
+dependencies with repository-relative manifest locations; detected frameworks
+are indicative, not proof of runtime use.
+
+Impact traverses static local imports in both directions (up to five edges),
+includes shortest path depth and predecessor, identifies dependent tests and
+route/API files, and handles cycles. An exact symbol may identify multiple
+files. An unknown target returns no targets; absence of results does not prove
+absence of runtime impact. MCP exposes find_existing, get_impact_analysis,
+get_related_files and get_context against freshly synchronized knowledge.
+
 ## Known remaining work
 
 - Native service registration/restart after reboot, log rotation and transactional SQLite projections remain future work.
@@ -111,6 +146,6 @@ publishing.
   or exhaustive migration interpreter. ORM, framework, imports and relationship
   extraction still rely partly on heuristics.
 - SQLite remains an optional partial projection, not the authoritative store.
-- Token-budgeted semantic context ranking remains future work. Context and recorded memory selection use heuristic relevance and repository-relative paths.
+- Token-budgeted semantic/embedding ranking remains future work. Context and recorded memory selection use heuristic relevance and repository-relative paths.
 - Further coverage for watch events, custom Git hook managers, Windows, large
   repositories and schema validation is required.

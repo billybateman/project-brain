@@ -6,6 +6,7 @@ import { statusCommand } from "./commands/status";
 import { monitorStatusCommand, stopMonitorCommand, restartMonitorCommand } from "./commands/monitor";
 import { watchCommand } from "./commands/watch";
 import { doctorCommand } from "./commands/doctor";
+import { findExisting, analyzeImpact } from "@project-brain/context-builder";
 import { contextCommand } from "./commands/context";
 import { updateCommand } from "./commands/update";
 import { explainCommand } from "./commands/explain";
@@ -67,7 +68,11 @@ program
   .command("context <query>")
   .description("Get AI context for a specific query")
   .option("--json", "Output context in JSON format")
+  .option("--max-files <count>", "Maximum ranked files (0–100)", value=>{const n=Number(value);if(!Number.isInteger(n)||n<0||n>100)throw new Error("Expected integer between 0 and 100");return n;})
   .action(contextCommand);
+
+program.command("find-existing <query>").description("Find existing indexed declarations with source locations").action(async(query:string)=>{const {graph}=await (await IntelligenceEngine.open()).synchronize();console.log(JSON.stringify(findExisting(graph,query),null,2));});
+program.command("impact <target>").description("Trace indexed dependencies and dependents of a file or exact symbol").action(async(target:string)=>{const {graph}=await (await IntelligenceEngine.open()).synchronize();console.log(JSON.stringify(analyzeImpact(graph,target),null,2));});
 
 program
   .command("update")
