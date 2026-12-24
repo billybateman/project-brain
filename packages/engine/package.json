@@ -20,5 +20,8 @@
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/fs-extra": "^11.0.4"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

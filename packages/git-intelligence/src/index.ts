@@ -24,12 +24,12 @@ export class GitIntelligence {
   }
 
   private getTags(): string[] {
-    try { return execFileSync("git",["tag","--list"],{cwd:path.dirname(this.gitDir),encoding:"utf8"}).split("\n").filter(Boolean); } catch { return []; }
+    try { return execFileSync("git",["tag","--list"],{cwd:path.dirname(this.gitDir),encoding:"utf8",stdio:["ignore","pipe","ignore"]}).split("\n").filter(Boolean); } catch { return []; }
   }
 
   private getCommits(): Commit[] {
     try {
-      const output = execSync('git log -n 100 --pretty=format:"%H|%an|%ae|%ad|%s" --date=iso', { cwd: path.dirname(this.gitDir) }).toString();
+      const output = execSync('git log -n 100 --pretty=format:"%H|%an|%ae|%ad|%s" --date=iso', { cwd: path.dirname(this.gitDir), stdio:["ignore","pipe","ignore"] }).toString();
       return output.split("\n").filter(Boolean).map(line => {
         const [hash, author, email, date, ...parts] = line.split("|");
         const message = parts.join("|");
@@ -55,7 +55,7 @@ export class GitIntelligence {
 
   private getBranches(): Branch[] {
     try {
-      const output = execSync("git branch --list", { cwd: path.dirname(this.gitDir) }).toString();
+      const output = execSync("git branch --list", { cwd: path.dirname(this.gitDir), stdio:["ignore","pipe","ignore"] }).toString();
       return output.split("\n").filter(Boolean).map(line => ({
         name: line.replace("*", "").trim(),
         current: line.startsWith("*"),

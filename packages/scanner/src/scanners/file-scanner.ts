@@ -42,7 +42,7 @@ export class FileScanner {
     const projectRoot = path.resolve(root);
     let candidates: string[] = [];
     try {
-      candidates = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: projectRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split("\0").filter(Boolean).map(p => path.resolve(projectRoot, p));
+      candidates = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: projectRoot, encoding: "utf8", stdio:["ignore","pipe","ignore"], maxBuffer: 64 * 1024 * 1024 }).split("\0").filter(Boolean).map(p => path.resolve(projectRoot, p));
     } catch {
       const walk = async (directory: string): Promise<void> => {
         for (const entry of await fs.readdir(directory, { withFileTypes: true })) {

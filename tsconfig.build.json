@@ -1,8 +1,17 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "noEmit": false
+    "noEmit": false,
+    "rootDir": "packages",
+    "outDir": "dist",
+    "noEmitOnError": true
   },
-  "include": ["packages/*/src/**/*"],
-  "exclude": ["node_modules", "**/dist", "**/tests"]
+  "include": [
+    "packages/*/src/**/*"
+  ],
+  "exclude": [
+    "node_modules",
+    "**/dist",
+    "**/tests"
+  ]
 }

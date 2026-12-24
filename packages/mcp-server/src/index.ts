@@ -1,7 +1,11 @@
 import fs from "fs-extra";
 import path from "path";
 import { KnowledgeGraph, Context, FeatureNode } from "@project-brain/types";
-import { JsonHelper } from "@project-brain/shared";
+import { IntelligenceEngine } from "@project-brain/engine";
+import { FileScanner } from "@project-brain/scanner";
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
 export interface MCPToolRequest {
   tool: string;
@@ -44,8 +48,8 @@ export class MCPServer {
 
   async handleRequest(request: MCPToolRequest): Promise<MCPToolResponse> {
     try {
-      const graph = await this.loadKnowledge();
-      const historyData = await this.loadHistory();
+      const engine = await IntelligenceEngine.open(this.projectRoot);
+      const { graph, history: historyData } = await engine.synchronize();
       const history = historyData.commits || historyData;
 
       switch (request.tool) {
@@ -124,25 +128,17 @@ export class MCPServer {
   }
 
   private async searchCode(params: Record<string, unknown>): Promise<any[]> {
-    const query = params.query as string;
+    const query = String(params.query || "");
+    if (!query.trim()) return [];
+    const engine = await IntelligenceEngine.open(this.projectRoot);
     const results: any[] = [];
-    const walk = async (dir: string) => {
-       const entries = await fs.readdir(dir, { withFileTypes: true });
-       for (const entry of entries) {
-          const fullPath = path.join(dir, entry.name);
-          if (entry.isDirectory()) {
-             if (["node_modules", ".git", "dist", "build"].includes(entry.name)) continue;
-             await walk(fullPath);
-          } else if (entry.isFile()) {
-             const content = await fs.readFile(fullPath, "utf-8");
-             if (content.includes(query)) {
-                results.push({ file: fullPath, matches: 1 });
-             }
-          }
-       }
-    };
-    await walk(this.projectRoot);
-    return results.slice(0, 50);
+    for (const fullPath of await new FileScanner().inventory(this.projectRoot,engine.config)) {
+      if (!/\.(?:ts|tsx|js|jsx|mjs|cjs|py|php|rb|go|rs|sql|prisma|graphql|json|yaml|yml|html|css|md|toml)$/i.test(fullPath)) continue;
+      const content = await fs.readFile(fullPath,"utf8");
+      if (content.includes(query)) results.push({ file:path.relative(this.projectRoot,fullPath),matches:1 });
+      if (results.length >= 50) break;
+    }
+    return results;
   }
 
   private async getImpactAnalysis(params: Record<string, unknown>, graph: any): Promise<any> {
@@ -167,25 +163,32 @@ export class MCPServer {
      return builder.generateMermaid(graph);
   }
 
-  async serve(config?: { brainDir?: string }): Promise<void> {
-    const brainDir = config?.brainDir || ".project-brain";
-    const server = new MCPServer(process.cwd(), brainDir);
-
-    console.log("Project Brain MCP Server running on stdio...");
-
-    process.stdin.setEncoding("utf-8");
-    process.stdin.on("data", async (chunk: Buffer) => {
-      const lines = chunk.toString().split("\n").filter(l => l.trim());
-      for (const line of lines) {
-        try {
-          const req = JSON.parse(line) as MCPToolRequest;
-          const res = await server.handleRequest(req);
-          process.stdout.write(JSON.stringify(res) + "\n");
-        } catch {
-          process.stdout.write(JSON.stringify({ tool: "unknown", result: null, error: "Invalid request" }) + "\n");
-        }
-      }
+  async serve(): Promise<void> {
+    const server = new Server({name:"project-brain",version:require("../package.json").version},{capabilities:{tools:{}}});
+    const definitions: Record<string,{description:string;properties:Record<string,unknown>;required:string[]}> = {};
+    const add = (name:string, description:string, parameter?:string) => {
+      definitions[name]={description,properties:parameter?{[parameter]:{type:"string"}}:{},required:parameter?[parameter]:[]};
+    };
+    add("get_context","Generate fresh repository context","query");
+    add("get_feature","Find an indexed feature","name");
+    add("get_route","Find a route","route");
+    add("get_api","Find an API endpoint","endpoint");
+    add("get_table","Find a database table","table");
+    add("get_history","Retrieve recent Git commits");
+    add("get_related_files","Find indexed related files","file");
+    add("search_code","Search eligible source files","query");
+    add("get_impact_analysis","Find graph relationships","target");
+    add("get_history_summary","Summarize feature history");
+    add("get_graph","Return Mermaid relationship graph");
+    server.setRequestHandler(ListToolsRequestSchema,async()=>({tools:Object.entries(definitions).map(([name,d])=>({name,description:d.description,inputSchema:{type:"object" as const,properties:d.properties,required:d.required,additionalProperties:false}}))}));
+    server.setRequestHandler(CallToolRequestSchema,async({params})=>{
+      const d=definitions[params.name];
+      const supplied=params.arguments||{};
+      if(!d||d.required.some(k=>typeof supplied[k]!=="string"||!String(supplied[k]).trim())) return {content:[{type:"text" as const,text:"Invalid tool or parameters"}],isError:true};
+      const response=await this.handleRequest({tool:params.name,params:supplied});
+      return {content:[{type:"text" as const,text:JSON.stringify(response.error||response.result)}],isError:Boolean(response.error)};
     });
+    await server.connect(new StdioServerTransport());
   }
 }
 

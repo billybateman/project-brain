@@ -1,4 +1,3 @@
-import path from "path";
 import { KnowledgeGraph, FeatureNode, RouteNode, ApiNode, DatabaseNode } from "@project-brain/types";
 import { JsonHelper } from "@project-brain/shared";
 
@@ -218,8 +217,12 @@ export class KnowledgeGraphBuilder {
         (currTable.columns || []).forEach(currCol => {
           if (!prevCols.has(currCol.name)) {
             drift.push({ type: "column-added", table: currTable.table, column: currCol.name });
+          } else {
+            const prior = prevTable.columns.find(c=>c.name===currCol.name);
+            if(prior&&(prior.type!==currCol.type||prior.nullable!==currCol.nullable||prior.primaryKey!==currCol.primaryKey)) drift.push({type:"column-changed",table:currTable.table,column:currCol.name});
           }
         });
+        for(const prior of prevTable.columns||[]) if(!(currTable.columns||[]).some(c=>c.name===prior.name)) drift.push({type:"column-removed",table:currTable.table,column:prior.name});
       }
     });
 

@@ -116,10 +116,15 @@ Refer to \`.project-brain/knowledge/\` for feature and route maps.
       if (error.code === "ENOENT") return "";
       throw error;
     });
+    let prefix = "";
+    if (file.endsWith(".mdc") && content.startsWith("---")) {
+      const match = content.match(/^---\n[\s\S]*?\n---\n/);
+      if (match) { if (!existing) prefix = match[0]; content = content.slice(match[0].length); }
+    }
     const block = start + "\n" + content.trim() + "\n" + end;
     const from = existing.indexOf(start), to = existing.indexOf(end);
     if ((from === -1) !== (to === -1) || (from >= 0 && to < from)) throw new Error("Invalid managed block in " + file);
-    const next = from >= 0 ? existing.slice(0, from) + block + existing.slice(to + end.length) : existing + (existing ? "\n\n" : "") + block + "\n";
+    const next = from >= 0 ? existing.slice(0, from) + block + existing.slice(to + end.length) : existing + prefix + (existing ? "\n\n" : "") + block + "\n";
     if (next !== existing) await fs.outputFile(file, next, "utf-8");
   }
 

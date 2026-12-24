@@ -32,6 +32,15 @@ export class IntelligenceEngine {
 
   async withLock<T>(fn: () => Promise<T>): Promise<T> {
     await fs.ensureDir(this.brainDir);
+    const realRoot = await fs.realpath(this.root);
+    const realBrain = await fs.realpath(this.brainDir);
+    if (!realBrain.startsWith(realRoot + path.sep)) throw new Error("Intelligence directory must stay within the repository.");
+    for (const directory of [this.knowledgeDir,path.join(this.brainDir,this.config.historyDir),path.join(this.brainDir,this.config.cacheDir)]) {
+      if (await fs.pathExists(directory)) {
+        const resolved = await fs.realpath(directory);
+        if (!resolved.startsWith(realBrain + path.sep)) throw new Error("Intelligence subdirectory resolves outside its root.");
+      }
+    }
     const lock = path.join(this.brainDir, "sync.lock");
     const deadline = Date.now() + 60_000;
     for (;;) {
@@ -86,10 +95,13 @@ export class IntelligenceEngine {
         });
       }
       const normalize = (items: any[]) => items.map(item => ({ ...item, ...(typeof item.file === "string" ? { file:abs(item.file) } : {}), ...(typeof item.path === "string" && path.isAbsolute(item.path) ? { path:abs(item.path) } : {}) }));
-      const routes = normalize(scan.routes), apis = normalize(scan.apis), components = normalize(scan.components), tests = normalize(scan.tests), services = normalize(scan.services);
+      const routes = normalize(scan.routes).map(r=>({...r,id:"route:"+r.method+":"+r.route,path:r.file}));
+      const apis = normalize(scan.apis).map(a=>({...a,id:"api:"+a.method+":"+a.endpoint,path:a.file}));
+      const database = scan.database.map(t=>({...t,id:"table:"+t.table,indexes:[],relationships:[]}));
+      const components = normalize(scan.components), tests = normalize(scan.tests), services = normalize(scan.services);
       if (fingerprint !== await this.fingerprint()) throw new Error("Repository changed during scan; retry synchronization.");
       const graph = await new KnowledgeGraphBuilder().build(
-        files, routes, apis, scan.database,
+        files, routes, apis, database,
         components, tests, services, this.config
       );
       Object.assign(graph, {
@@ -115,7 +127,7 @@ export class IntelligenceEngine {
         if (options.instructions !== false && this.config.generateAgentInstructions) {
           await new InstructionGenerator().generateAll(this.root, graph, this.config.brainDir, this.config.knowledgeDir);
         }
-        if (options.sqlite) {
+        if (options.sqlite || await fs.pathExists(path.join(this.knowledgeDir, "brain.db"))) {
           const { SQLiteHelper } = await import("@project-brain/shared");
           const db = new SQLiteHelper(path.join(this.knowledgeDir, "brain.db"));
           try {
@@ -125,6 +137,7 @@ export class IntelligenceEngine {
             for (const feature of graph.features) await db.insertFeature(feature);
           } finally { await db.close(); }
         }
+        if (fingerprint !== await this.fingerprint()) throw new Error("Repository changed before synchronization completed; retry.");
         await writeJsonAtomic(this.graphPath, graph);
         await writeJsonAtomic(this.statePath, { status: "current", revision: (graph as any).revision, updatedAt: graph.generatedAt, fingerprint });
         return { graph, history };
@@ -135,10 +148,27 @@ export class IntelligenceEngine {
     });
   }
 
+  async removeDerivedKnowledge(): Promise<void> {
+    await this.withLock(async()=>{
+      for (const name of ["knowledge-graph.json","files.json","features.json","routes.json","apis.json","database.json","relationships.json","dependencies.json","components.json","tests.json","services.json","utilities.json","hooks.json","generic.json","brain.db"]) {
+        await fs.remove(path.join(this.knowledgeDir,name));
+      }
+      await fs.remove(this.statePath);
+    });
+  }
+
   async readStatus() {
     const state = await fs.readJson(this.statePath).catch(() => ({ status: "unknown" }));
     const graph = await fs.readJson(this.graphPath).catch(() => null);
-    const consistent = Boolean(graph && state.status === "current" && graph.revision === state.revision);
+    let consistent = Boolean(graph && state.status === "current" && graph.revision === state.revision);
+    if (consistent) {
+      for (const [name,key] of Object.entries({"files.json":"files","features.json":"features","routes.json":"routes","apis.json":"apis","database.json":"database","relationships.json":"relationships","dependencies.json":"dependencies","components.json":"components","tests.json":"tests","services.json":"services","utilities.json":"utilities","hooks.json":"hooks","generic.json":"generic"})) {
+        const artifact = await fs.readJson(path.join(this.knowledgeDir,name)).catch(()=>null);
+        if (artifact === null || JSON.stringify(artifact) !== JSON.stringify(graph[key])) { consistent=false; break; }
+      }
+      const history = await fs.readJson(path.join(this.brainDir,this.config.historyDir,"commits.json")).catch(()=>null);
+      if (!Array.isArray(history?.commits)) consistent=false;
+    }
     return { state, graph, consistent };
   }
 }
