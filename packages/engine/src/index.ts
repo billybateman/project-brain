@@ -1,4 +1,6 @@
 import fs from "fs-extra";
+import lockfile from "proper-lockfile";
+import { RevisionStore, RevisionBundle } from "./revisions";
 import path from "path";
 import { execFileSync } from "child_process";
 import { createHash, randomUUID } from "crypto";
@@ -31,7 +33,7 @@ export class IntelligenceEngine {
   get statePath() { return path.join(this.brainDir, "state.json"); }
   get indexPath() { return path.join(this.brainDir,this.config.cacheDir,"file-index.json"); }
 
-  async withLock<T>(fn: () => Promise<T>): Promise<T> {
+  async withLock<T>(fn: (assertLease:()=>void) => Promise<T>): Promise<T> {
     await fs.ensureDir(this.brainDir);
     const realRoot = await fs.realpath(this.root);
     const realBrain = await fs.realpath(this.brainDir);
@@ -42,22 +44,30 @@ export class IntelligenceEngine {
         if (!resolved.startsWith(realBrain + path.sep)) throw new Error("Intelligence subdirectory resolves outside its root.");
       }
     }
-    const lock = path.join(this.brainDir, "sync.lock");
-    const deadline = Date.now() + 60_000;
-    for (;;) {
-      try {
-        await fs.mkdir(lock);
-        break;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-        if (Date.now() >= deadline) throw new Error("Intelligence update locked. Check for an active process before removing sync.lock.");
-        await new Promise(resolve => setTimeout(resolve, 250));
-      }
-    }
+    const leasePath=path.join(this.brainDir,"sync.lock");
+    let compromised:Error|undefined;
+    const release=await lockfile.lock(this.brainDir,{
+      lockfilePath:leasePath,realpath:true,stale:30000,update:5000,
+      retries:{retries:65,minTimeout:1000,maxTimeout:1000,factor:1},
+      onCompromised:error=>{compromised=error;}
+    });
     try {
-      await fs.writeJson(path.join(lock, "owner.json"), { pid: process.pid, startedAt: new Date().toISOString() });
-      return await fn();
-    } finally { await fs.remove(lock); }
+      const assertLease=()=>{if(compromised) throw compromised;};
+      const result=await fn(assertLease);
+      assertLease();
+      return result;
+    } finally { await release(); }
+  }
+
+  get revisions(){return new RevisionStore(this);}
+
+  async readKnowledge(){
+    const committed=await this.revisions.current();
+    if(committed) return {graph:committed.graph,history:committed.history,state:committed.state};
+    const graph=await fs.readJson(this.graphPath).catch(()=>null);
+    const history=await fs.readJson(path.join(this.brainDir,this.config.historyDir,"commits.json")).catch(()=>({commits:[]}));
+    const state=await fs.readJson(this.statePath).catch(()=>({status:"unknown"}));
+    return {graph:state.status==="updating"||state.status==="failed"?null:graph,history,state};
   }
 
   async fingerprint(): Promise<string> {
@@ -76,11 +86,21 @@ export class IntelligenceEngine {
   }
 
   async synchronize(options: { instructions?: boolean; sqlite?: boolean; force?: boolean } = {}) {
-    return this.withLock(async () => {
+    return this.withLock(async (assertLease) => {
       const fingerprint = await this.fingerprint();
       const previous = await this.readStatus();
-      if (!options.force && !options.sqlite && previous.consistent && previous.state.indexVersion === INDEX_VERSION && previous.state.fingerprint === fingerprint) {
-        const history = await fs.readJson(path.join(this.brainDir, this.config.historyDir, "commits.json"));
+      const existingRevision=await this.revisions.current();
+      if(!existingRevision&&previous.consistent&&previous.graph?.revision&&previous.state.revision===previous.graph.revision) {
+        // Older installations already have a consistent graph and history. Adopt them
+        // as the initial committed revision before attempting to rewrite projections.
+        const legacy=await this.readKnowledge();
+        const bundle:RevisionBundle={version:1,revision:legacy.graph.revision,graph:legacy.graph,history:legacy.history,state:legacy.state};
+        assertLease();
+        await this.revisions.prepare(bundle);
+        await this.revisions.commit(bundle.revision);
+      }
+      if (!options.force && !options.sqlite && previous.consistent && await this.revisions.current() && previous.state.indexVersion === INDEX_VERSION && previous.state.fingerprint === fingerprint) {
+        const {history}=await this.readKnowledge();
         const total=Object.keys(previous.graph.files||{}).length;
         const stats:IndexStats={total,indexed:0,reused:total,added:0,modified:0,deleted:0,databaseRebuilt:false};
         return { graph: previous.graph as Awaited<ReturnType<KnowledgeGraphBuilder["build"]>>, history, stats };
@@ -122,9 +142,14 @@ export class IntelligenceEngine {
         "services.json": services, "utilities.json": normalize(scan.utilities), "hooks.json": normalize(scan.hooks),
         "generic.json": normalize(scan.generic)
       };
+      const state={status:"current",revision:(graph as any).revision,updatedAt:graph.generatedAt,fingerprint,indexVersion:INDEX_VERSION,indexStats:stats};
+      const bundle:RevisionBundle={version:1,revision:state.revision,graph,history,state};
+      assertLease();
+      await this.revisions.prepare(bundle);
       await writeJsonAtomic(this.statePath, { status: "updating", startedAt: new Date().toISOString() });
       try {
         for (const [name, value] of Object.entries(artifacts)) {
+          assertLease();
           await writeJsonAtomic(path.join(this.knowledgeDir, name), value);
         }
         await writeJsonAtomic(path.join(this.brainDir, this.config.historyDir, "commits.json"), history);
@@ -142,11 +167,16 @@ export class IntelligenceEngine {
           } finally { await db.close(); }
         }
         if (fingerprint !== await this.fingerprint()) throw new Error("Repository changed before synchronization completed; retry.");
+        assertLease();
         await writeJsonAtomic(this.indexPath,nextCache);
         await writeJsonAtomic(this.graphPath, graph);
-        await writeJsonAtomic(this.statePath, { status: "current", revision: (graph as any).revision, updatedAt: graph.generatedAt, fingerprint, indexVersion:INDEX_VERSION, indexStats:stats });
+        assertLease();
+        await this.revisions.commit(bundle.revision);
+        await writeJsonAtomic(this.statePath,state);
+        await this.revisions.prune().catch(()=>undefined);
         return { graph, history, stats };
       } catch (error) {
+        assertLease();
         await writeJsonAtomic(this.statePath, { status: "failed", error: String(error) });
         throw error;
       }
@@ -176,22 +206,27 @@ export class IntelligenceEngine {
       }
       await fs.remove(this.statePath);
       await fs.remove(this.indexPath);
+      await this.revisions.remove();
     });
   }
 
   async readStatus() {
-    const state = await fs.readJson(this.statePath).catch(() => ({ status: "unknown" }));
-    const graph = await fs.readJson(this.graphPath).catch(() => null);
-    let consistent = Boolean(graph && state.status === "current" && state.indexVersion === INDEX_VERSION && graph.revision === state.revision);
+    const knowledge=await this.readKnowledge();
+    const {state,graph}=knowledge;
+    const projectionState=await fs.readJson(this.statePath).catch(()=>({status:"unknown"}));
+    const projectedGraph=await fs.readJson(this.graphPath).catch(()=>null);
+    let consistent=Boolean(graph&&state.status==="current"&&state.indexVersion===INDEX_VERSION&&graph.revision===state.revision&&projectionState.status==="current"&&projectionState.revision===state.revision&&JSON.stringify(projectedGraph)===JSON.stringify(graph));
     if (consistent) {
       for (const [name,key] of Object.entries({"files.json":"files","features.json":"features","routes.json":"routes","apis.json":"apis","database.json":"database","relationships.json":"relationships","dependencies.json":"dependencies","components.json":"components","tests.json":"tests","services.json":"services","utilities.json":"utilities","hooks.json":"hooks","generic.json":"generic"})) {
         const artifact = await fs.readJson(path.join(this.knowledgeDir,name)).catch(()=>null);
         if (artifact === null || JSON.stringify(artifact) !== JSON.stringify(graph[key])) { consistent=false; break; }
       }
       const history = await fs.readJson(path.join(this.brainDir,this.config.historyDir,"commits.json")).catch(()=>null);
-      if (!Array.isArray(history?.commits)) consistent=false;
+      if (!Array.isArray(history?.commits)||JSON.stringify(history)!==JSON.stringify(knowledge.history)) consistent=false;
     }
-    return { state, graph, consistent };
+    return { state, graph, consistent, projectionState };
   }
 }
 export * from "./memory";
+
+export * from "./revisions";

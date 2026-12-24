@@ -170,3 +170,51 @@ test("durable memory survives forced rebuild and is exposed only as explicit con
   await engine.removeDerivedKnowledge();
   assert.equal((await memory.list()).length,1);
 });
+test("canonical revision stays readable after a failed projection update and repairs on sync",async t=>{
+  const {root,file,engine}=await fixture(t);
+  const first=await engine.synchronize();
+  const before=await engine.revisions.current();
+  assert.equal(before.revision,first.graph.revision);
+  const agent=path.join(root,"AGENTS.md");
+  const original=await fs.readFile(agent,"utf8");
+  await fs.writeFile(agent,original.replace("<!-- PROJECT-BRAIN:END -->",""));
+  await fs.writeFile(file,"export class NewService { execute() {} }");
+  await assert.rejects(engine.synchronize(),/Invalid managed block/);
+  assert.equal((await engine.readKnowledge()).graph.revision,first.graph.revision);
+  assert.equal((await engine.readStatus()).consistent,false);
+  assert.equal((await engine.revisions.list()).length,1);
+  await fs.writeFile(agent,original);
+  const next=await engine.synchronize();
+  assert.notEqual(next.graph.revision,first.graph.revision);
+  assert.equal((await engine.revisions.list()).length,2);
+  assert.equal((await engine.readStatus()).consistent,true);
+});
+test("expired writer lease is reclaimed",async t=>{
+  const {engine}=await fixture(t);
+  await fs.mkdir(path.join(engine.brainDir,"sync.lock"),{recursive:true});
+  const expired=new Date(Date.now()-90000);
+  await fs.utimes(path.join(engine.brainDir,"sync.lock"),expired,expired);
+  await engine.synchronize();
+  assert.equal((await engine.readStatus()).consistent,true);
+});
+test("background monitor starts, refreshes after edit, stops and can restart", {timeout:45000}, async t=>{
+  const {root,file,engine}=await fixture(t);
+  const cli=path.resolve(__dirname,"../packages/cli/bin/project-brain.js");
+  const run=(...args)=>execFileSync(process.execPath,[cli,...args],{cwd:root,encoding:"utf8",timeout:25000});
+  t.after(()=>{try{run("stop");}catch{}});
+  await fs.writeFile(path.join(root,"brain.config.json"),JSON.stringify({scanInterval:250,installGitHooks:false}));
+  run("watch","--daemon");
+  async function until(check){
+    for(let i=0;i<80;i++){if(await check())return;await new Promise(r=>setTimeout(r,250));}
+    throw new Error("Monitor did not synchronize within deadline");
+  }
+  await until(async()=>Boolean((await engine.readKnowledge()).graph));
+  await fs.writeFile(file,"export class AgentService { updated() {} }");
+  await until(async()=> (await engine.readKnowledge()).graph?.services?.some(s=>s.methods?.includes("updated")));
+  assert.ok(["running","syncing"].includes(JSON.parse(run("monitor-status","--json")).status));
+  run("stop");
+  assert.equal(JSON.parse(run("monitor-status","--json")).status,"stopped");
+  run("restart");
+  assert.ok(["running","syncing"].includes(JSON.parse(run("monitor-status","--json")).status));
+  run("stop");
+});

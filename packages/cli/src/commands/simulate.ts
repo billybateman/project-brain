@@ -1,3 +1,4 @@
+import { IntelligenceEngine } from "@project-brain/engine";
 import chalk from "chalk";
 import path from "path";
 import fs from "fs-extra";
@@ -7,22 +8,8 @@ export async function simulateCommand(query: string): Promise<void> {
   const projectRoot = process.cwd();
   const config = await new ConfigLoader(projectRoot).load();
   const knowledgeDir = path.join(projectRoot, config.brainDir, config.knowledgeDir);
-  const graphPath = path.join(knowledgeDir, "knowledge-graph.json");
-
-  if (!(await fs.pathExists(graphPath))) {
-    console.log(chalk.red("Knowledge graph not found. Run 'project-brain scan' first."));
-    return;
-  }
-
-  const graph = await fs.readJson(graphPath);
-  let history: any = [];
-  try {
-     const historyPath = path.join(projectRoot, config.brainDir, config.historyDir, "commits.json");
-     if (await fs.pathExists(historyPath)) {
-        history = await fs.readJson(historyPath);
-     }
-  } catch { /* skip */ }
-
+  const {graph,history}=await (await IntelligenceEngine.open(projectRoot)).readKnowledge();
+  if(!graph){console.error("Knowledge graph not found. Run project-brain scan.");process.exitCode=1;return;}
   const cbModule = await import("@project-brain/context-builder");
   const builder = new cbModule.ContextBuilder(graph, history.commits || history);
   const ctx = await builder.buildContext(query);

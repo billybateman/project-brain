@@ -1,3 +1,4 @@
+import { monitorStatus } from "./monitor";
 import { IntelligenceEngine } from "@project-brain/engine";
 export async function statusCommand(): Promise<void> {
   const engine = await IntelligenceEngine.open();
@@ -11,5 +12,6 @@ export async function statusCommand(): Promise<void> {
   }
   console.log("Files: " + Object.keys(graph.files || {}).length);
   if (state.indexStats) console.log("Last index: " + state.indexStats.indexed + " indexed, " + state.indexStats.reused + " reused, " + state.indexStats.deleted + " removed");
+  console.log("Monitor: " + (await monitorStatus(engine)).status);
   if (!fresh) process.exitCode = 1;
 }

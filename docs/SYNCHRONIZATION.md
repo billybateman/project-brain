@@ -13,6 +13,11 @@ Run from the target repository root after installing the new CLI locally:
 - `project-brain rebuild` or `project-brain update --force` — force a full derived intelligence scan. These do not erase the knowledge directory before scanning.
 - `project-brain scan --json` — full scan with JSON output; `--output <path>` writes the graph to a chosen path.
 - `project-brain watch` — foreground monitoring with an initial refresh and debounced synchronization.
+- `project-brain watch --daemon` — start a detached repository-scoped monitor.
+- `project-brain monitor-status --json` — inspect last heartbeat, last successful refresh and errors.
+- `project-brain stop` and `project-brain restart` — control the background monitor.
+- `project-brain revisions --json` — list the five most recent committed intelligence revisions.
+- `project-brain doctor --fix` — synchronize and repair derived projections.
 - `project-brain status` — report freshness, including a nonzero status when stale.
 - `project-brain doctor` — check configuration, graph freshness, hooks and instruction files.
 - `project-brain context "your task" --json` — refresh when needed and return task context using the same persisted graph as MCP.
@@ -52,13 +57,37 @@ erased during rebuild or derived-knowledge removal.
 
 ## Data safety
 
-The engine writes each derived JSON file atomically, serializes writers using
-`sync.lock` and checks the state revision and derived maps before reusing the graph.
-An interrupted multi-file update is not a database transaction: run
-`project-brain rebuild` to restore consistent projections. A stale lock can be
-removed manually only after confirming no synchronization process is running.
-The previous graph is not deleted before scans, and snapshots, history and manually
-recorded memory outside the knowledge directory are preserved by rebuilds.
+The engine saves an immutable JSON bundle containing the graph, Git history
+and revision metadata, then atomically advances `current-revision.json` only
+after successful generation. CLI and MCP readers use the committed bundle.
+An interrupted or failed projection update leaves the previous committed
+bundle readable. Compatibility maps, instruction files, optional SQLite and
+raw extraction cache remain separate projections, so direct reads of those
+files during a refresh can see mixed revisions. Use `project-brain context`
+or the revision pointer for consistent reads. A subsequent sync repairs
+out-of-date projections. The five latest committed revisions are listed;
+unlisted revision files are removed only after a 24-hour grace period.
+
+Writer operations use a heartbeat-based directory lease. An expired lease can
+be reclaimed after 30 seconds; live writers renew their lease every five seconds.
+Stop older Project Brain watchers before upgrading, because earlier versions do
+not renew their lock. Filesystems with unusually long pauses or unreliable
+timestamps require extra care; do not use concurrent writers on such mounts.
+Snapshots, manually recorded memory and history outside the derived knowledge
+directory are preserved by rebuilds.
+
+## Background monitoring
+
+Run `project-brain watch --daemon` in the target repository. The detached
+worker checks a repository-local control token and writes a heartbeat and log
+under the brain directory. The monitor also reconciles periodically (30 seconds)
+to catch missed events and Git-only changes. Use `monitor-status` to verify
+its health, and `stop` before uninstalling or upgrading. The stop command asks
+the worker to exit gracefully rather than signaling a potentially reused PID.
+A missing or stale heartbeat is reported as stopped/unresponsive according to
+the requested state, not as proof that a process has been killed. The worker is
+not an operating-system service: it does not automatically restart after reboot,
+logout or a process crash. Logs are currently append-only.
 
 Agent instructions use managed markers; existing user text is retained. Legacy
 generated instructions without markers are not deleted automatically. Git hooks
@@ -77,8 +106,7 @@ publishing.
 
 ## Known remaining work
 
-- Background daemon lifecycle, automatic stale-lock recovery and transactionally
-  versioned projections are future work.
+- Native service registration/restart after reboot, log rotation and transactional SQLite projections remain future work.
 - SQL discovery handles common source DDL; it is not a live database introspector
   or exhaustive migration interpreter. ORM, framework, imports and relationship
   extraction still rely partly on heuristics.

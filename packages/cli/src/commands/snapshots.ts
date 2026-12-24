@@ -1,3 +1,4 @@
+import { IntelligenceEngine } from "@project-brain/engine";
 import chalk from "chalk";
 import path from "path";
 import fs from "fs-extra";
@@ -21,14 +22,8 @@ export async function snapshotsCommand(options: { list?: boolean } = {}): Promis
   }
 
   const knowledgeDir = path.join(projectRoot, config.brainDir, config.knowledgeDir);
-  const graphPath = path.join(knowledgeDir, "knowledge-graph.json");
-
-  if (!(await fs.pathExists(graphPath))) {
-    console.log(chalk.red("Knowledge graph not found. Run 'project-brain scan' first."));
-    return;
-  }
-
-  const graph = await fs.readJson(graphPath);
+  const {graph,history}=await (await IntelligenceEngine.open(projectRoot)).readKnowledge();
+  if(!graph){console.error("Knowledge graph not found. Run project-brain scan.");process.exitCode=1;return;}
   const filePath = await snapshotManager.takeSnapshot(graph);
 
   console.log(chalk.green.bold(`\n✓ Snapshot created: ${path.basename(filePath)}\n`));

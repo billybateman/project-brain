@@ -1,3 +1,4 @@
+import { IntelligenceEngine } from "@project-brain/engine";
 import chalk from "chalk";
 import path from "path";
 import fs from "fs-extra";
@@ -7,14 +8,8 @@ import { KnowledgeGraphBuilder } from "@project-brain/graph";
 export async function driftCommand(): Promise<void> {
   const projectRoot = process.cwd();
   const config = await new ConfigLoader(projectRoot).load();
-  const knowledgeDir = path.join(projectRoot, config.brainDir, config.knowledgeDir);
-  const currentGraphPath = path.join(knowledgeDir, "knowledge-graph.json");
-
-  if (!(await fs.pathExists(currentGraphPath))) {
-    console.log(chalk.red("Current knowledge graph not found. Run 'project-brain scan' first."));
-    return;
-  }
-
+  const {graph:currentGraph}=await (await IntelligenceEngine.open(projectRoot)).readKnowledge();
+  if(!currentGraph){console.error("Knowledge graph not found. Run project-brain scan.");process.exitCode=1;return;}
   const snapshotManager = new SnapshotManager(projectRoot, config.brainDir);
   const latestSnapshot = await snapshotManager.getLatestSnapshot();
 
@@ -23,7 +18,6 @@ export async function driftCommand(): Promise<void> {
     return;
   }
 
-  const currentGraph = await fs.readJson(currentGraphPath);
   const builder = new KnowledgeGraphBuilder();
   const drift = builder.detectSchemaDrift(currentGraph, latestSnapshot);
 

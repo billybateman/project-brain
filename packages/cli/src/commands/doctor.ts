@@ -5,7 +5,7 @@ import { IntelligenceEngine } from "@project-brain/engine";
 import { HookInstaller } from "@project-brain/hooks";
 import { ConfigLoader } from "@project-brain/shared";
 
-export async function doctorCommand(): Promise<void> {
+export async function doctorCommand(options:{fix?:boolean}={}): Promise<void> {
   const projectRoot = process.cwd();
   console.log(chalk.cyan.bold("\n🩺 Project Brain Diagnostics\n"));
 
@@ -24,6 +24,7 @@ export async function doctorCommand(): Promise<void> {
 
   const brainExists = await fs.pathExists(brainDir);
   check("Initialization", brainExists, "Run 'project-brain init' to set up the project.");
+  if(brainExists&&options.fix) await (await IntelligenceEngine.open(projectRoot)).synchronize();
 
   if (brainExists) {
     const knowledgeDir = path.join(brainDir, config.knowledgeDir);
