@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { initCommand } from "./commands/init";
 import { scanCommand } from "./commands/scan";
 import { statusCommand } from "./commands/status";
+import { monitorStatusCommand, stopMonitorCommand, restartMonitorCommand } from "./commands/monitor";
 import { watchCommand } from "./commands/watch";
 import { doctorCommand } from "./commands/doctor";
 import { contextCommand } from "./commands/context";
@@ -49,11 +50,17 @@ program
 program
   .command("watch")
   .description("Watch for file changes and update knowledge graph")
+  .option("--daemon","Run monitoring in the background")
+  .addOption(new Option("--worker <token>","Internal monitor worker token").hideHelp())
   .action(watchCommand);
+program.command("stop").description("Stop background monitoring").action(stopMonitorCommand);
+program.command("restart").description("Restart background monitoring").action(restartMonitorCommand);
+program.command("monitor-status").description("Show background monitoring health").option("--json").action(monitorStatusCommand);
 
 program
   .command("doctor")
   .description("Check project health and configuration")
+  .option("--fix","Synchronize and repair derived intelligence projections")
   .action(doctorCommand);
 
 program
@@ -122,4 +129,9 @@ const memory = program.command("memory").description("Manage durable project kno
 memory.command("list").description("List saved entries").option("--kind <kind>").option("--all","Include archived entries").option("--json").action(memoryListCommand);
 memory.command("archive <id>").description("Archive a saved entry").action(memoryArchiveCommand);
 
+program.command("revisions").description("List committed intelligence revisions").option("--json").action(async(options:{json?:boolean})=>{
+  const revisions=await (await IntelligenceEngine.open()).revisions.list();
+  if(options.json)console.log(JSON.stringify(revisions,null,2));
+  else for(const revision of revisions)console.log(revision.revision+" "+revision.generatedAt+(revision.current?" (current)":""));
+});
 program.parseAsync().catch(error => { console.error(error); process.exitCode = 1; });

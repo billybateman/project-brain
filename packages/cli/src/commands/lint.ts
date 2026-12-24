@@ -1,3 +1,4 @@
+import { IntelligenceEngine } from "@project-brain/engine";
 import chalk from "chalk";
 import path from "path";
 import fs from "fs-extra";
@@ -6,14 +7,8 @@ import { ConfigLoader } from "@project-brain/shared";
 export async function lintCommand(): Promise<void> {
   const projectRoot = process.cwd();
   const config = await new ConfigLoader(projectRoot).load();
-  const graphPath = path.join(projectRoot, config.brainDir, config.knowledgeDir, "knowledge-graph.json");
-
-  if (!(await fs.pathExists(graphPath))) {
-    console.log(chalk.red("Knowledge graph not found. Run 'project-brain scan' first."));
-    return;
-  }
-
-  const graph = await fs.readJson(graphPath);
+  const {graph,history}=await (await IntelligenceEngine.open(projectRoot)).readKnowledge();
+  if(!graph){console.error("Knowledge graph not found. Run project-brain scan.");process.exitCode=1;return;}
   console.log(chalk.cyan.bold("\n🧐 Architectural Linting\n"));
 
   let issues = 0;

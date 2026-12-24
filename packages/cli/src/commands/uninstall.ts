@@ -1,3 +1,4 @@
+import { stopMonitor, monitorStatus } from "./monitor";
 import chalk from "chalk";
 import path from "path";
 import fs from "fs-extra";
@@ -33,6 +34,7 @@ export async function uninstallCommand(): Promise<void> {
 
   console.log(chalk.blue("Removing intelligence layer..."));
   const engine = await IntelligenceEngine.open(projectRoot);
+  if((await monitorStatus(engine)).status!=="stopped") await stopMonitor(engine);
   await engine.removeDerivedKnowledge();
 
   console.log(chalk.blue("Removing Git hooks..."));
