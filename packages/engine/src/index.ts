@@ -116,7 +116,13 @@ export class IntelligenceEngine {
       const normalize = (items: any[]) => items.map(item => ({ ...item, ...(typeof item.file === "string" ? { file:abs(item.file) } : {}), ...(typeof item.path === "string" && path.isAbsolute(item.path) ? { path:abs(item.path) } : {}) }));
       const routes = normalize(scan.routes).map(r=>({...r,id:"route:"+r.method+":"+r.route,path:r.file}));
       const apis = normalize(scan.apis).map(a=>({...a,id:"api:"+a.method+":"+a.endpoint,path:a.file}));
-      const database = scan.database.map(t=>({...t,id:"table:"+t.table,indexes:[],relationships:[]}));
+      const database = scan.database.map(t=>({...t,id:"table:"+t.table,
+        relationships:t.foreignKeys.flatMap(f=>f.columns.map((sourceColumn,i)=>({
+          type:(f.columns.length===1&&t.columns.some(c=>c.name===sourceColumn&&(c.unique||(c.primaryKey&&t.columns.filter(col=>col.primaryKey).length===1)))||t.indexes.some(index=>index.unique&&index.columns.length===f.columns.length&&index.columns.every(c=>f.columns.includes(c))))?"one-to-one":"many-to-one",
+          targetTable:f.targetTable,sourceColumn,targetColumn:f.targetColumns[i]
+        }))),
+        referencedBy:[...files].flatMap(([file,info])=>info.databaseReferences.filter(r=>r.table===t.table).map(r=>({file,line:r.line,kind:r.kind})))
+      }));
       const components = normalize(scan.components), tests = normalize(scan.tests), services = normalize(scan.services);
       if (fingerprint !== await this.fingerprint()) throw new Error("Repository changed during scan; retry synchronization.");
       const graph = await new KnowledgeGraphBuilder().build(

@@ -72,7 +72,7 @@ program
   .action(contextCommand);
 
 program.command("find-existing <query>").description("Find existing indexed declarations with source locations").action(async(query:string)=>{const {graph}=await (await IntelligenceEngine.open()).synchronize();console.log(JSON.stringify(findExisting(graph,query),null,2));});
-program.command("impact <target>").description("Trace indexed dependencies and dependents of a file or exact symbol").action(async(target:string)=>{const {graph}=await (await IntelligenceEngine.open()).synchronize();console.log(JSON.stringify(analyzeImpact(graph,target),null,2));});
+program.command("impact <target>").description("Trace indexed dependencies and dependents of a file, exact symbol or table:<name>").action(async(target:string)=>{const {graph}=await (await IntelligenceEngine.open()).synchronize();console.log(JSON.stringify(analyzeImpact(graph,target),null,2));});
 
 program
   .command("update")

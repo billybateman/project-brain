@@ -2,7 +2,7 @@ import { Intent, KnowledgeGraph, Commit, ProjectFile, RouteNode, ApiNode, Databa
 import { JsonHelper } from "@project-brain/shared";
 import { detectIntent as detectIntentRaw, resolveFeature, ParsedIntent } from "./intent";
 import { resolveRelatedFiles } from "./related";
-import { terms, rankFiles, findExisting, FileEvidence, SymbolMatch } from "./architecture";
+import { terms, rankFiles, findExisting, matchTables, FileEvidence, SymbolMatch } from "./architecture";
 export * from "./architecture";
 export { resolveRelatedFiles } from "./related";
 
@@ -119,7 +119,7 @@ export class ContextBuilder {
     const files=evidence.map(item=>item.file);
     const routes = this.resolveRoutes(featureNodes);
     const apis = this.resolveApis(featureNodes);
-    const tables = this.resolveTables(featureNodes);
+    const tables = [...new Map([...matchTables(this.graph,query),...this.resolveTables(featureNodes)].map(t=>[t.table,t])).values()];
     const tests = this.resolveTests(featureNodes);
     const history = featureNodes.length > 0 ? this.resolveHistory(featureNodes[0]?.name || "") : [];
 

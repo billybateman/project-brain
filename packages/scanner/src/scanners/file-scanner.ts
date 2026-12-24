@@ -14,6 +14,7 @@ export interface FileInfo {
   imports: string[];
   exports: string[];
   symbols: IndexedSymbol[];
+  databaseReferences: {table:string;line:number;kind:string}[];
   contentHash: string;
   modifiedAt: number;
 }
@@ -76,11 +77,11 @@ export class FileScanner {
       const bytes = await fs.readFile(file);
       const contentHash=createHash("sha256").update(bytes).digest("hex");
       const previous=options.previousFiles?.[file];
-      if(previous?.contentHash===contentHash && previous.path===file && Array.isArray(previous.imports) && Array.isArray(previous.exports) && Array.isArray(previous.symbols)) {
+      if(previous?.contentHash===contentHash && previous.path===file && Array.isArray(previous.imports) && Array.isArray(previous.exports) && Array.isArray(previous.symbols) && Array.isArray(previous.databaseReferences)) {
         files.set(file,{...previous,size:stat.size,modifiedAt:stat.mtimeMs});
         continue;
       }
-      const info: FileInfo = { path:file, type:this.detectType(path.basename(file),ext), extension:ext,size:stat.size, imports:[], exports:[], symbols:[], contentHash, modifiedAt:stat.mtimeMs };
+      const info: FileInfo = { path:file, type:this.detectType(path.basename(file),ext), extension:ext,size:stat.size, imports:[], exports:[], symbols:[], databaseReferences:[], contentHash, modifiedAt:stat.mtimeMs };
       if (["ts","tsx","js","jsx","mts","cts","mjs","cjs"].includes(ext)) {
         const source = ts.createSourceFile(file,bytes.toString("utf8"),ts.ScriptTarget.Latest,true);
         const addSymbol = (node:ts.Node, name:string, kind:string, exported:boolean) => {
@@ -93,6 +94,19 @@ export class FileScanner {
           if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && node.moduleReference.expression && ts.isStringLiteral(node.moduleReference.expression)) info.imports.push(node.moduleReference.expression.text);
           if (ts.isCallExpression(node) && node.arguments.length===1 && ts.isStringLiteral(node.arguments[0]) &&
               (node.expression.kind===ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression)&&node.expression.text==="require"))) info.imports.push(node.arguments[0].text);
+          const addReference=(value:string,kind:string)=>{
+            const table=value.replace(/["']/g,"").toLowerCase();
+            if(!/^[a-z_][a-z0-9_$]*(?:\.[a-z_][a-z0-9_$]*)?$/.test(table))return;
+            const line=source.getLineAndCharacterOfPosition(node.getStart(source)).line+1;
+            if(!info.databaseReferences.some(ref=>ref.table===table&&ref.line===line&&ref.kind===kind))info.databaseReferences.push({table,line,kind});
+          };
+          if(ts.isStringLiteralLike(node)&&/\b(?:select|insert\s+into|update|delete\s+from)\b/i.test(node.text)){
+            for(const match of node.text.matchAll(/\b(?:from|join|insert\s+into|update)\s+((?:"[^"]+"|[a-z_][\w$]*)(?:\.(?:"[^"]+"|[a-z_][\w$]*))?)/gi))addReference(match[1],"sql-literal");
+          }
+          if(ts.isCallExpression(node)&&node.arguments.length&&ts.isStringLiteralLike(node.arguments[0])){
+            if(ts.isIdentifier(node.expression)&&node.expression.text==="knex")addReference(node.arguments[0].text,"knex-literal");
+            else if(ts.isPropertyAccessExpression(node.expression)&&["from","table"].includes(node.expression.name.text))addReference(node.arguments[0].text,"table-call-candidate");
+          }
           ts.forEachChild(node,visitImports);
         };
         visitImports(source);

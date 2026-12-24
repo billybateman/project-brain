@@ -22,7 +22,7 @@ export async function snapshotsCommand(options: { list?: boolean } = {}): Promis
   }
 
   const knowledgeDir = path.join(projectRoot, config.brainDir, config.knowledgeDir);
-  const {graph,history}=await (await IntelligenceEngine.open(projectRoot)).readKnowledge();
+  const {graph,history}=await (await IntelligenceEngine.open(projectRoot)).synchronize();
   if(!graph){console.error("Knowledge graph not found. Run project-brain scan.");process.exitCode=1;return;}
   const filePath = await snapshotManager.takeSnapshot(graph);
 

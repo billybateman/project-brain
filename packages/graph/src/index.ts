@@ -173,11 +173,6 @@ export class KnowledgeGraphBuilder {
       relationships.push({ from: `api:${a.method}:${a.endpoint}`, to: a.file, type: "contains" });
       if (a.controller) relationships.push({ from: `api:${a.endpoint}`, to: `controller:${a.controller}`, type: "implements" });
 
-      database.forEach(t => {
-        if (a.endpoint.toLowerCase().includes(t.table.toLowerCase())) {
-          relationships.push({ from: `api:${a.endpoint}`, to: `table:${t.table}`, type: "references" });
-        }
-      });
 
       services.forEach(s => {
         if (a.controller && s.name.toLowerCase().includes(a.controller.toLowerCase().replace("controller", ""))) {
@@ -191,14 +186,15 @@ export class KnowledgeGraphBuilder {
         if (dep.toLowerCase().includes("service")) {
           relationships.push({ from: `service:${s.name}`, to: `service:${dep}`, type: "calls" });
         }
-        database.forEach(t => {
-           if (dep.toLowerCase().includes(t.table.toLowerCase()) || dep === "PrismaClient") {
-             relationships.push({ from: `service:${s.name}`, to: `table:${t.table}`, type: "uses" });
-           }
-        });
+
       });
     });
 
+    for(const t of database) {
+      for(const file of t.sources||[]) relationships.push({from:"table:"+t.table,to:file,type:"contains"});
+      for(const fk of t.foreignKeys||[]) relationships.push({from:"table:"+t.table,to:"table:"+fk.targetTable,type:"references"});
+      for(const ref of t.referencedBy||[]) relationships.push({from:ref.file,to:"table:"+t.table,type:"references"});
+    }
     components.forEach(c => relationships.push({ from: `component:${c.name}`, to: c.file, type: "contains" }));
     services.forEach(s => relationships.push({ from: `service:${s.name}`, to: s.file, type: "contains" }));
 
@@ -220,9 +216,15 @@ export class KnowledgeGraphBuilder {
             drift.push({ type: "column-added", table: currTable.table, column: currCol.name });
           } else {
             const prior = prevTable.columns.find(c=>c.name===currCol.name);
-            if(prior&&(prior.type!==currCol.type||prior.nullable!==currCol.nullable||prior.primaryKey!==currCol.primaryKey)) drift.push({type:"column-changed",table:currTable.table,column:currCol.name});
+            if(prior&&(prior.type!==currCol.type||prior.nullable!==currCol.nullable||prior.primaryKey!==currCol.primaryKey||Boolean(prior.unique)!==Boolean(currCol.unique))) drift.push({type:"column-changed",table:currTable.table,column:currCol.name});
           }
         });
+        const compare=(kind:string,before:any[],after:any[])=>{
+          const canonical=(items:any[])=>items.map(item=>JSON.stringify(item)).sort();
+          if(JSON.stringify(canonical(before))!==JSON.stringify(canonical(after)))drift.push({type:kind+"-changed",table:currTable.table});
+        };
+        compare("indexes",prevTable.indexes||[],currTable.indexes||[]);
+        compare("foreign-keys",prevTable.foreignKeys||[],currTable.foreignKeys||[]);
         for(const prior of prevTable.columns||[]) if(!(currTable.columns||[]).some(c=>c.name===prior.name)) drift.push({type:"column-removed",table:currTable.table,column:prior.name});
       }
     });

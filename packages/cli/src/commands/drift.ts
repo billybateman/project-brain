@@ -8,7 +8,7 @@ import { KnowledgeGraphBuilder } from "@project-brain/graph";
 export async function driftCommand(): Promise<void> {
   const projectRoot = process.cwd();
   const config = await new ConfigLoader(projectRoot).load();
-  const {graph:currentGraph}=await (await IntelligenceEngine.open(projectRoot)).readKnowledge();
+  const {graph:currentGraph}=await (await IntelligenceEngine.open(projectRoot)).synchronize();
   if(!currentGraph){console.error("Knowledge graph not found. Run project-brain scan.");process.exitCode=1;return;}
   const snapshotManager = new SnapshotManager(projectRoot, config.brainDir);
   const latestSnapshot = await snapshotManager.getLatestSnapshot();
@@ -25,7 +25,7 @@ export async function driftCommand(): Promise<void> {
   console.log(chalk.gray(`Comparing current graph with latest snapshot: ${latestSnapshot.generatedAt}`));
 
   if (drift.length === 0) {
-    console.log(chalk.green("\n✓ No schema drift detected. Database matches latest snapshot.\n"));
+    console.log(chalk.green("\n✓ No schema drift detected. Indexed source schema matches latest snapshot.\n"));
   } else {
     console.log(chalk.yellow(`\n⚠️ Detected ${drift.length} change(s):\n`));
     drift.forEach(change => {
