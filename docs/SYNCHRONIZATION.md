@@ -1,7 +1,7 @@
 # Repository intelligence synchronization (development branch)
 
 This branch centralizes the CLI, installer, and MCP refresh lifecycle around
-`@project-brain/engine`. No npm release has been published from this branch.
+`@project-brain/engine`. No npm release has been published from this repository.
 
 ## Commands
 
@@ -98,10 +98,10 @@ not guarantee a persistent executable for future Git hooks.
 ## Validation
 
 `npm test` builds workspace packages and runs isolated temporary-repository
-regression tests. `npm run release -- --check` creates package tarballs,
-installs them into a clean project and smoke-tests the CLI. Publishing is
-explicitly separate and requires `--publish --confirm`, valid npm credentials,
-and manually coordinated version changes. Review the draft PR and CI before
+regression tests. `npm run release -- --check` creates a single distributable tarball,
+installs it into a clean project and smoke-tests both CLI and MCP. Publishing is
+explicitly separate and requires `--publish --confirm --name <verified-package>`, valid npm credentials,
+and manually coordinated version changes. See [release procedure](RELEASE.md). Review the draft PR and CI before
 publishing.
 
 ## Architecture-aware context

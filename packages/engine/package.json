@@ -1,20 +1,17 @@
 {
   "name": "@project-brain/engine",
-  "version": "0.1.0",
+  "version": "0.2.0-beta.1",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "publishConfig": {
-    "access": "public"
-  },
   "files": [
     "dist"
   ],
   "dependencies": {
-    "@project-brain/git-intelligence": "0.1.0",
-    "@project-brain/graph": "0.1.0",
-    "@project-brain/instructions": "0.1.0",
-    "@project-brain/scanner": "0.1.0",
-    "@project-brain/shared": "0.1.0",
+    "@project-brain/git-intelligence": "0.2.0-beta.1",
+    "@project-brain/graph": "0.2.0-beta.1",
+    "@project-brain/instructions": "0.2.0-beta.1",
+    "@project-brain/scanner": "0.2.0-beta.1",
+    "@project-brain/shared": "0.2.0-beta.1",
     "fs-extra": "^11.2.0",
     "proper-lockfile": "^4.1.2"
   },
@@ -25,5 +22,7 @@
   },
   "engines": {
     "node": ">=20"
-  }
+  },
+  "private": true,
+  "license": "MIT"
 }

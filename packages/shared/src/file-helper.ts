@@ -1,6 +1,6 @@
 import fs from "fs-extra";
 import path from "path";
-import globModule from "glob";
+import { minimatch } from "minimatch";
 import { BrainConfig } from "./config-loader";
 
 export class FileHelper {
@@ -20,17 +20,22 @@ export class FileHelper {
   }
 
   async findFiles(): Promise<string[]> {
-    const files: string[] = [];
-    for (const pattern of this.config.includePatterns) {
-      const matches = await new Promise<string[]>((resolve, reject) => {
-        globModule(pattern, { cwd: this.projectRoot, ignore: this.config.excludePatterns, follow: true, nodir: true }, (err: Error | null, results: string[]) => {
-          if (err) reject(err);
-          else resolve(results);
-        });
-      });
-      files.push(...matches.map((f: string) => path.join(this.projectRoot, f)));
-    }
-    return Array.from(new Set(files));
+    const root=path.resolve(this.projectRoot);
+    const files:string[]=[];
+    const excluded=new Set([".git","node_modules","dist","build",".project-brain","vendor",".venv","__pycache__"]);
+    const secret=/^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.pypirc|id_rsa|id_ed25519|.*\.(?:pem|key|p12|pfx))$/i;
+    const ignored=(relative:string)=>this.config.excludePatterns.some(pattern=>minimatch(relative,pattern,{dot:true,matchBase:true})||relative.split("/").includes(pattern));
+    const brain=path.resolve(root,this.config.brainDir);
+    const walk=async(directory:string):Promise<void>=>{
+      for(const entry of await fs.readdir(directory,{withFileTypes:true})){
+        const full=path.join(directory,entry.name),relative=path.relative(root,full).split(path.sep).join("/");
+        if(full===brain||excluded.has(entry.name)||secret.test(entry.name)||ignored(relative)||entry.isSymbolicLink())continue;
+        if(entry.isDirectory())await walk(full);
+        else if(entry.isFile()&&(!this.config.includePatterns.length||this.config.includePatterns.some(pattern=>minimatch(relative,pattern,{dot:true,matchBase:true}))))files.push(full);
+      }
+    };
+    await walk(root);
+    return files.sort();
   }
 
   async getFilesByExtension(extensions: string[]): Promise<string[]> {
