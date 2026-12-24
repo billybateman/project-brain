@@ -1,0 +1,24 @@
+{
+  "name": "@project-brain/engine",
+  "version": "0.1.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@project-brain/scanner": "0.1.0",
+    "@project-brain/graph": "0.1.0",
+    "@project-brain/git-intelligence": "0.1.0",
+    "@project-brain/shared": "0.1.0",
+    "@project-brain/instructions": "0.1.0",
+    "fs-extra": "^11.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/fs-extra": "^11.0.4"
+  }
+}

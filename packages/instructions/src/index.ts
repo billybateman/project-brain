@@ -84,9 +84,9 @@ Refer to \`.project-brain/knowledge/\` for feature and route maps.
 `;
   }
 
-  async generateAll(projectRoot: string, graph: KnowledgeGraph): Promise<void> {
+  async generateAll(projectRoot: string, graph: KnowledgeGraph, brainDirName = ".project-brain", knowledgeDirName = "knowledge"): Promise<void> {
     const instructions = this.generateAgentInstructions(graph);
-    const brainDir = path.join(projectRoot, ".project-brain");
+    const brainDir = path.join(projectRoot, brainDirName);
     await fs.ensureDir(brainDir);
 
     const files: Record<string, string> = {
@@ -98,14 +98,42 @@ Refer to \`.project-brain/knowledge/\` for feature and route maps.
     };
 
     for (const [filePath, content] of Object.entries(files)) {
-      await fs.writeFile(filePath, content, "utf-8");
+      await this.writeManaged(filePath, content.replace(/\.project-brain\/knowledge\//g, brainDirName + "/" + knowledgeDirName + "/"));
     }
 
     const cursorDir = path.join(projectRoot, ".cursor", "rules");
     await fs.ensureDir(cursorDir);
-    await fs.writeFile(path.join(cursorDir, "project-brain.mdc"), instructions.cursor, "utf-8");
+    await this.writeManaged(path.join(cursorDir, "project-brain.mdc"), instructions.cursor.replace(/\.project-brain\/knowledge\//g, brainDirName + "/" + knowledgeDirName + "/"));
+    await this.writeManaged(path.join(projectRoot, ".windsurfrules"), instructions.windsurf.replace(/\.project-brain\/knowledge\//g, brainDirName + "/" + knowledgeDirName + "/"));
 
     await this.injectLiveDocs(projectRoot, graph);
+  }
+
+  private async writeManaged(file: string, content: string): Promise<void> {
+    const start = "<!-- PROJECT-BRAIN:START -->";
+    const end = "<!-- PROJECT-BRAIN:END -->";
+    const existing = await fs.readFile(file, "utf-8").catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return "";
+      throw error;
+    });
+    const block = start + "\n" + content.trim() + "\n" + end;
+    const from = existing.indexOf(start), to = existing.indexOf(end);
+    if ((from === -1) !== (to === -1) || (from >= 0 && to < from)) throw new Error("Invalid managed block in " + file);
+    const next = from >= 0 ? existing.slice(0, from) + block + existing.slice(to + end.length) : existing + (existing ? "\n\n" : "") + block + "\n";
+    if (next !== existing) await fs.outputFile(file, next, "utf-8");
+  }
+
+  async removeManaged(projectRoot: string): Promise<void> {
+    for (const name of ["CLAUDE.md", "AGENTS.md", "CODEX.md", ".clinerules", ".roorules", ".windsurfrules", ".cursor/rules/project-brain.mdc", "README.md"]) {
+      const file = path.join(projectRoot, name);
+      if (!(await fs.pathExists(file))) continue;
+      const original = await fs.readFile(file, "utf-8");
+      const updated = original.replace(/<!-- PROJECT-BRAIN:START -->[\s\S]*?<!-- PROJECT-BRAIN:END -->/g, "").replace(/<!-- PROJECT-BRAIN-START -->[\s\S]*?<!-- PROJECT-BRAIN-END -->/g, "");
+      if (updated !== original) {
+        if (updated.trim()) await fs.writeFile(file, updated);
+        else await fs.remove(file);
+      }
+    }
   }
 
   private async injectLiveDocs(projectRoot: string, graph: KnowledgeGraph) {
@@ -131,12 +159,12 @@ ${endMarker}
 `;
 
     if (content.includes(startMarker) && content.includes(endMarker)) {
-      content = content.replace(new RegExp(`${startMarker}[\\s\\S]*${endMarker}`), injection.trim());
+      content = content.replace(new RegExp(`${startMarker}[\\s\\S]*?${endMarker}`), injection.trim());
     } else {
       content += "\n\n" + injection.trim();
     }
 
-    await fs.writeFile(readmePath, content, "utf-8");
+    if (content !== await fs.readFile(readmePath, "utf-8")) await fs.writeFile(readmePath, content, "utf-8");
   }
 }
 

@@ -27,6 +27,8 @@ program
   .description("Initialize Project Brain in the current repository")
   .option("-f, --force", "Force reinitialization")
   .option("-i, --interactive", "Run interactive setup", false)
+  .option("--skip-hooks", "Do not install Git hooks")
+  .option("--skip-instructions", "Do not generate agent instructions")
   .action(initCommand);
 
 program
@@ -63,6 +65,9 @@ program
   .description("Manually update knowledge graph and history")
   .option("--force", "Force clean re-scan", false)
   .action(updateCommand);
+
+program.command("sync").description("Synchronize repository intelligence").action(updateCommand);
+program.command("rebuild").description("Safely rebuild derived repository intelligence").action(() => updateCommand({ force: true }));
 
 program
   .command("explain [target]")
@@ -101,4 +106,4 @@ program
   .description("Lint the repository architecture for issues")
   .action(lintCommand);
 
-program.parse();
+program.parseAsync().catch(error => { console.error(error); process.exitCode = 1; });

@@ -3,7 +3,7 @@ import { z } from "zod";
 export const ProjectFileSchema = z.object({
   id: z.string(),
   path: z.string(),
-  type: z.enum(["page", "component", "service", "controller", "model", "migration", "test", "config", "middleware", "utility", "hook", "lib", "api", "schema", "unknown"]),
+  type: z.enum(["page", "component", "service", "controller", "model", "migration", "test", "config", "middleware", "utility", "hook", "lib", "api", "schema", "route", "sql", "unknown"]),
   imports: z.array(z.string()).default([]),
   exports: z.array(z.string()).default([]),
   relatedFiles: z.array(z.string()).default([]),
@@ -141,7 +141,7 @@ export const KnowledgeGraphSchema = z.object({
   relationships: z.array(z.object({
     from: z.string(),
     to: z.string(),
-    type: z.enum(["imports", "references", "contains", "implements", "extends", "depends-on"]),
+    type: z.enum(["imports", "references", "contains", "implements", "extends", "depends-on", "calls", "uses"]),
   })).default([]),
 });
 

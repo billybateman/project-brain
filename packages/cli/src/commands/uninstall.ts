@@ -3,6 +3,7 @@ import path from "path";
 import fs from "fs-extra";
 import inquirer from "inquirer";
 import { ConfigLoader } from "@project-brain/shared";
+import { InstructionGenerator } from "@project-brain/instructions";
 import { HookInstaller } from "@project-brain/hooks";
 
 export async function uninstallCommand(): Promise<void> {
@@ -38,11 +39,7 @@ export async function uninstallCommand(): Promise<void> {
   await hooksInstaller.uninstall();
 
   console.log(chalk.blue("Removing agent instruction files..."));
-  const agents = ["CLAUDE.md", "AGENTS.md", "CODEX.md", ".clinerules", ".roorules"];
-  for (const agent of agents) {
-     await fs.remove(path.join(projectRoot, agent));
-  }
-  await fs.remove(path.join(projectRoot, ".cursor", "rules", "project-brain.mdc"));
+  await new InstructionGenerator().removeManaged(projectRoot);
 
   console.log(chalk.green.bold("\n✓ Project Brain has been successfully uninstalled.\n"));
 }

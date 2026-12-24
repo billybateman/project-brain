@@ -14,6 +14,7 @@ export async function doctorCommand(): Promise<void> {
   const check = (label: string, success: boolean, message?: string) => {
     const icon = success ? chalk.green("✔") : chalk.red("✖");
     const statusText = success ? chalk.green("Healthy") : chalk.red("Issue Found");
+    if (!success) process.exitCode = 1;
     console.log(`${icon} ${chalk.white.bold(label.padEnd(25))} ${statusText}`);
     if (!success && message) {
        console.log(chalk.gray(`  └─ ${message}`));
@@ -35,7 +36,7 @@ export async function doctorCommand(): Promise<void> {
 
   const hooksInstaller = new HookInstaller(projectRoot);
   const hooks = await hooksInstaller.list();
-  const allHooksInstalled = hooks.every(h => h.installed);
+  const allHooksInstalled = !config.installGitHooks || hooks.every(h => h.installed);
   check("Git Hooks", allHooksInstalled, !allHooksInstalled ? "Some Git hooks are missing. Re-run 'init' or 'install hooks'." : undefined);
 
   const agents = ["CLAUDE.md", "AGENTS.md", ".clinerules", ".roorules"];
@@ -43,7 +44,7 @@ export async function doctorCommand(): Promise<void> {
   for (const agent of agents) {
     if (!(await fs.pathExists(path.join(projectRoot, agent)))) missingAgents.push(agent);
   }
-  check("Agent Instructions", missingAgents.length === 0, missingAgents.length > 0 ? `Missing: ${missingAgents.join(", ")}` : undefined);
+  check("Agent Instructions", !config.generateAgentInstructions || missingAgents.length === 0, missingAgents.length > 0 ? `Missing: ${missingAgents.join(", ")}` : undefined);
 
   console.log("");
 }

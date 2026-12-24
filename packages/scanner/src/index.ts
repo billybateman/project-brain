@@ -1,4 +1,5 @@
-import { FileScanResult } from "./scanners/file-scanner";
+import path from "path";
+import { FileScanResult, FileScanOptions } from "./scanners/file-scanner";
 import { RouteScanResult } from "./scanners/route-scanner";
 import { ApiScanResult } from "./scanners/api-scanner";
 import { DbScanResult } from "./scanners/db-scanner";
@@ -47,7 +48,7 @@ export interface ScanResult {
 }
 
 export class Scanner {
-  async scan(projectRoot: string): Promise<ScanResult> {
+  async scan(projectRoot: string, options: FileScanOptions = {}): Promise<ScanResult> {
     const fileScanner = new (await import("./scanners/file-scanner")).FileScanner();
     const routeScanner = new (await import("./scanners/route-scanner")).RouteScanner();
     const apiScanner = new (await import("./scanners/api-scanner")).ApiScanner();
@@ -64,7 +65,7 @@ export class Scanner {
     const rustScanner = new (await import("./scanners/rust-scanner")).RustScanner();
     const genericScanner = new (await import("./scanners/generic-scanner")).GenericScanner();
 
-    const { paths: filePaths, files: filesMap } = await fileScanner.scan(projectRoot);
+    const { paths: filePaths, files: filesMap } = await fileScanner.scan(projectRoot, options);
     const [routes, apis, components, tests, database, dependencies, services, pyRoutes, phpRoutes, utilities, hooks, goRoutes, rustRoutes, generic] = await Promise.all([
       routeScanner.scan(projectRoot, filePaths),
       apiScanner.scan(projectRoot, filePaths),
@@ -95,7 +96,7 @@ export class Scanner {
 
     // Detect framework
     let detectedFramework = "web application";
-    if (files["package.json"]) {
+    if (files[path.join(projectRoot, "package.json")]) {
        const deps = dependencies.dependencies.map(d => d.name);
        if (deps.includes("next")) detectedFramework = "Next.js";
        else if (deps.includes("express")) detectedFramework = "Express";

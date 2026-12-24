@@ -32,27 +32,25 @@ export class ContextBuilder {
   }
 
   resolveFeature(intent: ParsedIntent): any[] {
-    const matched = resolveFeature(intent, this.graph as any);
-    if (matched.length === 0) {
-      const keywords = intent.keywords;
-      const found = (this.graph.features || []).filter(f =>
-        keywords.some(k => f.name.toLowerCase().includes(k))
-      );
-      return found.slice(0, 3);
-    }
-    return matched;
+    const tokens = intent.keywords.map(k => k.replace(/[^a-z0-9]/g,"")).filter(Boolean);
+    return (this.graph.features || []).map(feature => {
+      const text = [feature.name, feature.folder, ...(feature.pages||[]), ...(feature.services||[]), ...(feature.components||[]), ...(feature.routes||[]), ...(feature.apis||[])].join(" ").toLowerCase();
+      const score = tokens.reduce((sum,k) => sum + (text.includes(k) ? 1 : 0), 0) + (intent.feature === feature.name ? 2 : 0);
+      return {feature,score};
+    }).filter(item=>item.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(item=>item.feature);
   }
 
   resolveFiles(featureNodes: any[]): string[] {
     const files = new Set<string>();
+    const index = this.graph.files || {};
     for (const f of featureNodes) {
-      const fn = f as any;
-      (fn.pages || []).forEach((p: string) => p && files.add(p));
-      (fn.services || []).forEach((p: string) => p && files.add(p));
-      (fn.controllers || []).forEach((p: string) => p && files.add(p));
-      (fn.components || []).forEach((p: string) => p && files.add(p));
+      for (const value of [...(f.pages||[]),...(f.services||[]),...(f.controllers||[]),...(f.components||[]),...(f.tests||[])]) {
+        if (Object.prototype.hasOwnProperty.call(index,value)) files.add(value);
+      }
+      for (const route of this.graph.routes || []) if (f.routes?.includes(route.route) && (route as any).file) files.add((route as any).file);
+      for (const api of this.graph.apis || []) if (f.apis?.includes(api.endpoint) && (api as any).file) files.add((api as any).file);
     }
-    return Array.from(files);
+    return Array.from(files).filter(f=>Object.prototype.hasOwnProperty.call(index,f));
   }
 
   resolveRoutes(featureNodes: any[]): any[] {
@@ -112,6 +110,12 @@ export class ContextBuilder {
     const featureNodes = this.resolveFeature(intent);
 
     let files = this.resolveFiles(featureNodes);
+    const keywords = intent.keywords.map(k=>k.replace(/[^a-z0-9]/g,"")).filter(Boolean);
+    const index = this.graph.files || {};
+    const ranked = Object.entries(index).map(([file,info])=>({
+      file, score: keywords.reduce((sum,k)=>sum+(file.toLowerCase().includes(k)?3:0)+((info.exports||[]).some(e=>e.toLowerCase().includes(k))?2:0),0)
+    })).filter(item=>item.score>0).sort((a,b)=>b.score-a.score);
+    files = [...new Set([...ranked.map(r=>r.file),...files])];
     const routes = this.resolveRoutes(featureNodes);
     const apis = this.resolveApis(featureNodes);
     const tables = this.resolveTables(featureNodes);
@@ -126,14 +130,14 @@ export class ContextBuilder {
 
     return {
       query,
-      feature: intent.feature || featureNodes[0]?.name,
+      feature: featureNodes[0]?.name || intent.feature,
       featureNodes,
       routes,
       apis,
       database: tables,
       files,
       tests,
-      services: [],
+      services: [...new Set(featureNodes.flatMap(f=>f.services||[]))],
       history,
       relatedFiles: relatedFiles.slice(0, 10),
       scope: intent.scope || "repository",

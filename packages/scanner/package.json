@@ -1,8 +1,9 @@
 {
   "name": "@project-brain/scanner",
   "version": "0.1.0",
-  "publishConfig": { "access": "public" },
-
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "./dist/index.js",
   "types": "./src/index.ts",
   "exports": {
@@ -22,7 +23,8 @@
     "fs-extra": "^11.2.0",
     "glob": "^10.3.0",
     "typescript": "^5.9.3",
-    "zod": "^3.22.0"
+    "zod": "^3.22.0",
+    "minimatch": "^9.0.5"
   },
   "devDependencies": {
     "@types/fs-extra": "^11.0.4",

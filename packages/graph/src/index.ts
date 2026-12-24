@@ -1,3 +1,4 @@
+import path from "path";
 import { KnowledgeGraph, FeatureNode, RouteNode, ApiNode, DatabaseNode } from "@project-brain/types";
 import { JsonHelper } from "@project-brain/shared";
 
@@ -58,9 +59,13 @@ export class KnowledgeGraphBuilder {
     const features = new Map<string, any>();
 
     const getFolder = (filepath: string): string => {
-      const parts = filepath.split("/");
+      const parts = filepath.replace(/\\/g, "/").split("/");
       const srcIdx = parts.findIndex(p => p === "src" || p === "app" || p === "packages");
-      if (srcIdx >= 0 && srcIdx + 1 < parts.length) return parts[srcIdx + 1];
+      if (srcIdx >= 0 && srcIdx + 1 < parts.length) {
+        const next = parts[srcIdx + 1];
+        if (["features","modules","domains"].includes(next) && srcIdx + 2 < parts.length) return parts[srcIdx + 2];
+        return next;
+      }
       return "root";
     };
 
@@ -86,7 +91,7 @@ export class KnowledgeGraphBuilder {
       return nameMap[folder.toLowerCase()] || folder.charAt(0).toUpperCase() + folder.slice(1);
     };
 
-    for (const [filepath] of scannedFiles) {
+    for (const [filepath, info] of scannedFiles) {
       const feature = getFeatureName(filepath);
       if (!features.has(feature)) {
         features.set(feature, {
@@ -95,18 +100,23 @@ export class KnowledgeGraphBuilder {
           routes: [], apis: [], pages: [], services: [], tables: [], tests: [], components: [], controllers: []
         });
       }
+      const f = features.get(feature);
+      if (info.type === "page" || filepath.includes("/pages/")) f.pages.push(filepath);
+      if (info.type === "controller") f.controllers.push(filepath);
+      if (info.type === "service") f.services.push(filepath);
+      if (info.type === "component") f.components.push(filepath);
     }
 
     routes.forEach(r => {
       const f = getFeatureName(r.file);
-      if (features.has(f)) features.get(f).routes.push(r.route);
+      if (features.has(f)) { features.get(f).routes.push(r.route); features.get(f).pages.push(r.file); }
     });
 
     apis.forEach(a => {
       const f = getFeatureName(a.file);
       if (features.has(f)) {
         features.get(f).apis.push(a.endpoint);
-        if (a.controller) features.get(f).controllers.push(a.controller);
+        if (a.controller) features.get(f).controllers.push(a.file);
       }
     });
 
@@ -120,12 +130,12 @@ export class KnowledgeGraphBuilder {
 
     services.forEach(s => {
       const f = getFeatureName(s.file);
-      if (features.has(f)) features.get(f).services.push(s.name);
+      if (features.has(f)) features.get(f).services.push(s.file);
     });
 
     components.forEach(c => {
       const f = getFeatureName(c.file);
-      if (features.has(f)) features.get(f).components.push(c.name);
+      if (features.has(f)) features.get(f).components.push(c.file);
     });
 
     tests.forEach(t => {
@@ -155,10 +165,12 @@ export class KnowledgeGraphBuilder {
     });
 
     routes.forEach(r => {
+      relationships.push({ from: `route:${r.route}`, to: r.file, type: "contains" });
       if (r.controller) relationships.push({ from: `route:${r.route}`, to: `controller:${r.controller}`, type: "implements" });
     });
 
     apis.forEach(a => {
+      relationships.push({ from: `api:${a.method}:${a.endpoint}`, to: a.file, type: "contains" });
       if (a.controller) relationships.push({ from: `api:${a.endpoint}`, to: `controller:${a.controller}`, type: "implements" });
 
       database.forEach(t => {
@@ -187,8 +199,8 @@ export class KnowledgeGraphBuilder {
       });
     });
 
-    components.forEach(c => relationships.push({ from: `component:${c.name}`, to: `file:${c.file}`, type: "contains" }));
-    services.forEach(s => relationships.push({ from: `service:${s.name}`, to: `file:${s.file}`, type: "contains" }));
+    components.forEach(c => relationships.push({ from: `component:${c.name}`, to: c.file, type: "contains" }));
+    services.forEach(s => relationships.push({ from: `service:${s.name}`, to: s.file, type: "contains" }));
 
     return relationships;
   }
