@@ -5,6 +5,7 @@ import { execFileSync } from "child_process";
 import * as ts from "typescript";
 import { minimatch } from "minimatch";
 
+export interface IndexedSymbol { name:string; kind:string; line:number; endLine:number; exported:boolean; }
 export interface FileInfo {
   path: string;
   type: string;
@@ -12,6 +13,7 @@ export interface FileInfo {
   size: number;
   imports: string[];
   exports: string[];
+  symbols: IndexedSymbol[];
   contentHash: string;
   modifiedAt: number;
 }
@@ -74,27 +76,52 @@ export class FileScanner {
       const bytes = await fs.readFile(file);
       const contentHash=createHash("sha256").update(bytes).digest("hex");
       const previous=options.previousFiles?.[file];
-      if(previous?.contentHash===contentHash && previous.path===file && Array.isArray(previous.imports) && Array.isArray(previous.exports)) {
+      if(previous?.contentHash===contentHash && previous.path===file && Array.isArray(previous.imports) && Array.isArray(previous.exports) && Array.isArray(previous.symbols)) {
         files.set(file,{...previous,size:stat.size,modifiedAt:stat.mtimeMs});
         continue;
       }
-      const info: FileInfo = { path:file, type:this.detectType(path.basename(file),ext), extension:ext,size:stat.size, imports:[], exports:[], contentHash, modifiedAt:stat.mtimeMs };
+      const info: FileInfo = { path:file, type:this.detectType(path.basename(file),ext), extension:ext,size:stat.size, imports:[], exports:[], symbols:[], contentHash, modifiedAt:stat.mtimeMs };
       if (["ts","tsx","js","jsx","mts","cts","mjs","cjs"].includes(ext)) {
         const source = ts.createSourceFile(file,bytes.toString("utf8"),ts.ScriptTarget.Latest,true);
-        ts.forEachChild(source,node => {
+        const addSymbol = (node:ts.Node, name:string, kind:string, exported:boolean) => {
+          info.symbols.push({name,kind,line:source.getLineAndCharacterOfPosition(node.getStart(source)).line+1,endLine:source.getLineAndCharacterOfPosition(node.getEnd()).line+1,exported});
+        };
+        const hasExport = (node:ts.Node) => Boolean(ts.canHaveModifiers(node) && ts.getModifiers(node)?.some(m=>m.kind===ts.SyntaxKind.ExportKeyword));
+        const visitImports = (node:ts.Node) => {
           if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) info.imports.push(node.moduleSpecifier.text);
-          if (ts.isExportDeclaration(node)) {
-            if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) info.imports.push(node.moduleSpecifier.text);
-            if (node.exportClause && ts.isNamedExports(node.exportClause)) info.exports.push(...node.exportClause.elements.map(e => e.name.text));
-          }
+          if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) info.imports.push(node.moduleSpecifier.text);
+          if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && node.moduleReference.expression && ts.isStringLiteral(node.moduleReference.expression)) info.imports.push(node.moduleReference.expression.text);
+          if (ts.isCallExpression(node) && node.arguments.length===1 && ts.isStringLiteral(node.arguments[0]) &&
+              (node.expression.kind===ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression)&&node.expression.text==="require"))) info.imports.push(node.arguments[0].text);
+          ts.forEachChild(node,visitImports);
+        };
+        visitImports(source);
+        ts.forEachChild(source,node => {
+          const exported=hasExport(node);
+          if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause)) info.exports.push(...node.exportClause.elements.map(e => e.name.text));
           if (ts.isExportAssignment(node)) info.exports.push("default");
-          if (ts.canHaveModifiers(node) && ts.getModifiers(node)?.some(m=>m.kind===ts.SyntaxKind.ExportKeyword)) {
-            if (ts.isFunctionDeclaration(node)||ts.isClassDeclaration(node)||ts.isInterfaceDeclaration(node)||ts.isTypeAliasDeclaration(node)||ts.isEnumDeclaration(node)) {
-              if(node.name) info.exports.push(node.name.text);
+          if (ts.isFunctionDeclaration(node)||ts.isClassDeclaration(node)||ts.isInterfaceDeclaration(node)||ts.isTypeAliasDeclaration(node)||ts.isEnumDeclaration(node)) {
+            const kind=ts.isFunctionDeclaration(node)?"function":ts.isClassDeclaration(node)?"class":ts.isInterfaceDeclaration(node)?"interface":ts.isTypeAliasDeclaration(node)?"type":"enum";
+            if(node.name) {
+              addSymbol(node,node.name.text,kind,exported);
+              if(exported) info.exports.push(node.name.text);
+              if(ts.isClassDeclaration(node)||ts.isInterfaceDeclaration(node)) for(const member of node.members) {
+                if(member.name && (ts.isIdentifier(member.name)||ts.isStringLiteral(member.name))) {
+                  const callable=ts.isMethodDeclaration(member)||ts.isMethodSignature(member);
+                  addSymbol(member,node.name.text+"."+member.name.text,callable?"method":"member",exported);
+                }
+              }
             }
-            if(ts.isVariableStatement(node)) for(const d of node.declarationList.declarations) if(ts.isIdentifier(d.name)) info.exports.push(d.name.text);
+          }
+          if(ts.isVariableStatement(node)) for(const d of node.declarationList.declarations) if(ts.isIdentifier(d.name)) {
+            const kind=d.initializer&&(ts.isArrowFunction(d.initializer)||ts.isFunctionExpression(d.initializer))?"function":"variable";
+            addSymbol(d,d.name.text,kind,exported);
+            if(exported) info.exports.push(d.name.text);
           }
         });
+        info.imports=[...new Set(info.imports)];
+        info.exports=[...new Set(info.exports)];
+
       }
       files.set(file,info);
     }

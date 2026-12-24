@@ -12,16 +12,16 @@ export function resolveRelatedFiles(files: string[], graph: any): string[] {
     }
   }
 
-  const visited = new Set<string>();
-  function dfs(filePath: string, depth = 0, maxDepth = 3): void {
-    if (depth > maxDepth || visited.has(filePath)) return;
-    visited.add(filePath);
-    const deps = importGraph.get(filePath);
-    if (deps) for (const dep of deps) { related.add(dep); dfs(dep, depth + 1, maxDepth); }
+  const visited=new Set(files.filter(f=>fileMap.has(f)));
+  const queue=[...visited].map(file=>({file,depth:0}));
+  for(let i=0;i<queue.length;i++) {
+    const {file,depth}=queue[i];
+    if(depth>=3) continue;
+    for(const dep of [...(importGraph.get(file)||[])].sort()) if(!visited.has(dep)) {
+      visited.add(dep);related.add(dep);queue.push({file:dep,depth:depth+1});
+    }
   }
-
-  for (const f of files) { dfs(f); related.add(f); }
-  return Array.from(related);
+  return [...related];
 }
 
 export function resolveRoutesForFiles(files: string[], graph: any): any[] {

@@ -11,7 +11,7 @@ export const BrainConfigSchema = z.object({
   watchMode: z.boolean().default(false),
   scanInterval: z.coerce.number().default(5000),
   excludePatterns: z.array(z.string()).default(["node_modules", "dist", "build", ".next", ".git", "vendor", "__pycache__", ".venv", "target"]),
-  includePatterns: z.array(z.string()).default(["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.py", "**/*.php", "**/*.rb", "**/*.go", "**/*.rs", "**/*.sql", "**/*.prisma", "**/*.graphql", "**/*.json", "**/*.css", "**/*.html", "**/*.yaml", "**/*.yml", "**/*.md", "**/*.vue", "**/*.svelte", "**/*.toml", "**/Gemfile", "**/go.mod", "**/go.sum", "**/*.lock", "**/*.mjs", "**/*.cjs"]),
+  includePatterns: z.array(z.string()).default(["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.py", "**/*.php", "**/*.rb", "**/*.go", "**/*.rs", "**/*.sql", "**/*.prisma", "**/*.graphql", "**/*.json", "**/*.css", "**/*.html", "**/*.yaml", "**/*.yml", "**/*.md", "**/*.vue", "**/*.svelte", "**/*.toml", "**/Gemfile", "**/go.mod", "**/go.sum", "**/*.lock", "**/*.mjs", "**/*.cjs", "**/*.mts", "**/*.cts"]),
 });
 
 export type BrainConfig = z.infer<typeof BrainConfigSchema>;
@@ -27,7 +27,7 @@ const DEFAULT_CONFIG: BrainConfig = {
   watchMode: false,
   scanInterval: 5000,
   excludePatterns: ["node_modules", "dist", "build", ".next", ".git", "vendor", "__pycache__", ".venv", "target"],
-  includePatterns: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.py", "**/*.php", "**/*.rb", "**/*.go", "**/*.rs", "**/*.sql", "**/*.prisma", "**/*.graphql", "**/*.json", "**/*.css", "**/*.html", "**/*.yaml", "**/*.yml", "**/*.md", "**/*.vue", "**/*.svelte", "**/*.toml", "**/Gemfile", "**/go.mod", "**/go.sum", "**/*.lock", "**/*.mjs", "**/*.cjs"],
+  includePatterns: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.py", "**/*.php", "**/*.rb", "**/*.go", "**/*.rs", "**/*.sql", "**/*.prisma", "**/*.graphql", "**/*.json", "**/*.css", "**/*.html", "**/*.yaml", "**/*.yml", "**/*.md", "**/*.vue", "**/*.svelte", "**/*.toml", "**/Gemfile", "**/go.mod", "**/go.sum", "**/*.lock", "**/*.mjs", "**/*.cjs", "**/*.mts", "**/*.cts"],
 };
 
 export function validatePaths(config: BrainConfig): BrainConfig {

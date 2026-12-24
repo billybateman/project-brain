@@ -17,7 +17,7 @@ import { GenericScanner, GenericScanResult } from "./scanners/generic-scanner";
 import type { ScanResult } from "./index";
 
 // Bump this whenever extraction semantics change. A different cache version forces reindexing.
-export const INDEX_VERSION = 1;
+export const INDEX_VERSION = 2;
 interface Entities {
   routes: RouteScanResult["routes"];
   apis: ApiScanResult["apis"];
@@ -36,7 +36,7 @@ const keys=Object.keys(empty()) as (keyof Entities)[];
 function usable(entry:unknown,file:string):entry is Entry {
   if(!entry||typeof entry!=="object") return false;
   const e=entry as Entry;
-  return Boolean(e.file?.path===file && typeof e.file.contentHash==="string" && Array.isArray(e.file.imports) && Array.isArray(e.file.exports) && e.entities && keys.every(k=>Array.isArray(e.entities[k]) && e.entities[k].every(item=>item && item.file===file)));
+  return Boolean(e.file?.path===file && typeof e.file.contentHash==="string" && Array.isArray(e.file.imports) && Array.isArray(e.file.exports) && Array.isArray(e.file.symbols) && e.entities && keys.every(k=>Array.isArray(e.entities[k]) && e.entities[k].every(item=>item && item.file===file)));
 }
 export class IncrementalScanner {
   async scan(projectRoot:string, options:FileScanOptions={}, previous?:IndexCache):Promise<{scan:ScanResult;cache:IndexCache;stats:IndexStats}> {
@@ -75,13 +75,13 @@ export class IncrementalScanner {
     }
     const databaseRebuilt=!valid||[...changed,...deleted].some(file=>/\.(prisma|sql|ts|js|php)$/i.test(file));
     const database=databaseRebuilt?(await new DbScanner().scan(root,paths)).tables:previous!.database;
-    const dependencies=(await new DependencyScanner().scan(root)).dependencies;
+    const dependencies=(await new DependencyScanner().scan(root,paths)).dependencies;
     const merged=empty();
     for(const file of paths) for(const key of keys) (merged[key] as any[]).push(...entries[file].entities[key]);
-    const manifest=paths.includes(path.join(root,"package.json"));
     const deps=new Set(dependencies.map(d=>d.name));
-    const framework=manifest?(deps.has("next")?"Next.js":deps.has("express")?"Express":deps.has("@nestjs/core")?"NestJS":"web application"):"web application";
-    const scan:ScanResult={files:Object.fromEntries(files),...merged,database,dependencies,framework};
+    const frameworks=[["next","Next.js"],["@nestjs/core","NestJS"],["express","Express"],["react","React"],["vue","Vue"],["svelte","Svelte"],["@angular/core","Angular"],["laravel/framework","Laravel"]].filter(([dep])=>deps.has(dep)).map(([,name])=>name);
+    const framework=frameworks[0]||"web application";
+    const scan:ScanResult={files:Object.fromEntries(files),...merged,database,dependencies,framework,frameworks};
     const stats:IndexStats={total:paths.length,indexed:changed.length,reused:paths.length-changed.length,added:changed.filter(file=>!old[file]).length,modified:changed.filter(file=>Boolean(old[file])).length,deleted:deleted.length,databaseRebuilt};
     return {scan,cache:{version:INDEX_VERSION,projectRoot:root,entries,database},stats};
   }

@@ -2,6 +2,7 @@ import fs from "fs-extra";
 import path from "path";
 import { KnowledgeGraph, Context, FeatureNode } from "@project-brain/types";
 import { IntelligenceEngine, ProjectMemory } from "@project-brain/engine";
+import { findExisting, analyzeImpact, resolveRelatedFiles } from "@project-brain/context-builder";
 import { FileScanner } from "@project-brain/scanner";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -55,6 +56,7 @@ export class MCPServer {
 
       switch (request.tool) {
         case "get_context": return { tool: "get_context", result: { ...await this.getContext(request.params, graph, history), memory:await new ProjectMemory(engine).forContext(String(request.params.query||"")) } };
+        case "find_existing": return {tool:request.tool,result:findExisting(graph,String(request.params.query||""))};
         case "get_feature": return { tool: "get_feature", result: await this.getFeature(request.params, graph) };
         case "get_route": return { tool: "get_route", result: await this.getRoute(request.params, graph) };
         case "get_api": return { tool: "get_api", result: await this.getApi(request.params, graph) };
@@ -115,17 +117,7 @@ export class MCPServer {
   private async getRelatedFiles(params: Record<string, unknown>, graph: any): Promise<string[]> {
     if (!graph) return [];
     const file = (params.file as string) || "";
-    const files = graph.files || {};
-    const importGraph = new Map<string, Set<string>>();
-    for (const f of Object.keys(files)) importGraph.set(f, new Set([...(files[f] as any)?.imports || []]));
-    const visited = new Set<string>();
-    function dfs(f: string, depth: number): void {
-      if (depth > 3 || visited.has(f)) return;
-      visited.add(f);
-      for (const dep of importGraph.get(f) || []) dfs(dep, depth + 1);
-    }
-    dfs(file, 0);
-    return Array.from(visited);
+    return resolveRelatedFiles([file],graph);
   }
 
   private async searchCode(params: Record<string, unknown>): Promise<any[]> {
@@ -145,8 +137,7 @@ export class MCPServer {
   private async getImpactAnalysis(params: Record<string, unknown>, graph: any): Promise<any> {
      if (!graph) return null;
      const target = params.target as string;
-     const impacts = (graph.relationships || []).filter((r: any) => r.to === target || r.from === target);
-     return { target, impacts };
+     return {...analyzeImpact(graph,target),impacts:(graph.relationships||[]).filter((r:any)=>r.to===target||r.from===target)};
   }
 
   private async getHistorySummary(params: Record<string, unknown>, graph: any, history: any[]): Promise<any> {
@@ -172,6 +163,7 @@ export class MCPServer {
     };
     add("get_context","Generate fresh repository context","query");
     add("get_memory","Read active user-recorded project knowledge");
+    add("find_existing","Find existing indexed declarations and source locations","query");
     add("get_feature","Find an indexed feature","name");
     add("get_route","Find a route","route");
     add("get_api","Find an API endpoint","endpoint");
@@ -179,7 +171,7 @@ export class MCPServer {
     add("get_history","Retrieve recent Git commits");
     add("get_related_files","Find indexed related files","file");
     add("search_code","Search eligible source files","query");
-    add("get_impact_analysis","Find graph relationships","target");
+    add("get_impact_analysis","Trace static file dependencies and transitive dependents for a file or exact symbol","target");
     add("get_history_summary","Summarize feature history");
     add("get_graph","Return Mermaid relationship graph");
     server.setRequestHandler(ListToolsRequestSchema,async()=>({tools:Object.entries(definitions).map(([name,d])=>({name,description:d.description,inputSchema:{type:"object" as const,properties:d.properties,required:d.required,additionalProperties:false}}))}));
