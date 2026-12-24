@@ -329,3 +329,30 @@ test("source ORM discovery extracts mapped Prisma, Drizzle, TypeORM, Knex and La
   assert.equal(find("subscriptions").foreignKeys[0].targetTable,"users");
   assert.ok(find("subscriptions").columns.find(c=>c.name==="plan").nullable);
 });
+
+test("indexes a repository beneath a symlinked root without traversing descendant symlinks",async t=>{
+  const {root}=await fixture(t);
+  const alias=root+"-alias";
+  const outside=await fs.mkdtemp(path.join(os.tmpdir(),"project-brain-outside-"));
+  t.after(async()=>{await fs.rm(alias,{force:true,recursive:true});await fs.rm(outside,{force:true,recursive:true});});
+  await fs.symlink(await fs.realpath(root),alias,"junction");
+  const nested=path.join(root,"tracked");
+  await fs.mkdir(nested);
+  await fs.writeFile(path.join(nested,"external.ts"),"export const initial = true;");
+  execFileSync("git",["add","tracked/external.ts"],{cwd:root});
+  await fs.rm(nested,{recursive:true,force:true});
+  await fs.writeFile(path.join(outside,"external.ts"),"export const shouldNeverBeIndexed = true;");
+  await fs.symlink(await fs.realpath(outside),nested,"junction");
+  const engine=await IntelligenceEngine.open(alias);
+  const first=await engine.synchronize();
+  assert.ok(first.graph.files["src/features/agents/agentService.ts"]);
+  assert.ok(first.graph.files["package.json"]);
+  assert.equal(first.graph.files["tracked/external.ts"],undefined);
+  assert.equal(first.graph.files[".env"],undefined);
+  assert.equal(first.graph.files["ignored.ts"],undefined);
+  await fs.writeFile(path.join(alias,"src/features/agents/agentService.ts"),"export class ChangedAgentService {}");
+  assert.deepEqual((await engine.diff()).modified,["src/features/agents/agentService.ts"]);
+  const second=await engine.synchronize();
+  assert.ok(second.graph.files["src/features/agents/agentService.ts"].exports.includes("ChangedAgentService"));
+  assert.equal(second.stats.indexed,1);
+});
