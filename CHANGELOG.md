@@ -10,6 +10,7 @@ First candidate for a public beta in this repository.
 - Source-level JS/TS declaration indexing, local import resolution, lexical context ranking, existing-implementation lookup and static change impact.
 - Common SQL and ORM schema discovery, foreign keys, index and migration-source provenance, candidate usage evidence, database impact and schema drift checks.
 - Removed unused vulnerable Git/glob dependencies, updated Zod and minimatch, and made SQLite a separately installed optional peer.
+- Fixed source inventory under macOS-style symlinked repository roots and retained descendant symlink exclusion.
 - One npm distribution containing the CLI and MCP server, beta-only publication safeguards and clean-install verification. Internal workspaces remain private.
 - Limitations: static/heuristic analysis, source-only schema inference, incomplete cross-language and framework support, and no persistent operating-system monitoring service.
 

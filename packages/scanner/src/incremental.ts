@@ -17,7 +17,7 @@ import { GenericScanner, GenericScanResult } from "./scanners/generic-scanner";
 import type { ScanResult } from "./index";
 
 // Bump this whenever extraction semantics change. A different cache version forces reindexing.
-export const INDEX_VERSION = 3;
+export const INDEX_VERSION = 4;
 interface Entities {
   routes: RouteScanResult["routes"];
   apis: ApiScanResult["apis"];

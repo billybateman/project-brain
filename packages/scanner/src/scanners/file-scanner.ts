@@ -44,6 +44,11 @@ export function eligiblePath(root: string, file: string, options: FileScanOption
 export class FileScanner {
   async inventory(root: string, options: FileScanOptions = {}): Promise<string[]> {
     const projectRoot = path.resolve(root);
+    // The repository root itself may be reached through an OS path alias
+    // (macOS /var -> /private/var) or a user-selected directory symlink.
+    // Compare each candidate to its expected canonical path under that root,
+    // while keeping the caller's lexical paths for cache keys and graph IDs.
+    const realRoot = await fs.realpath(projectRoot);
     let candidates: string[] = [];
     try {
       candidates = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: projectRoot, encoding: "utf8", stdio:["ignore","pipe","ignore"], maxBuffer: 64 * 1024 * 1024 }).split("\0").filter(Boolean).map(p => path.resolve(projectRoot, p));
@@ -63,7 +68,8 @@ export class FileScanner {
       if (!eligiblePath(projectRoot,file,options)) continue;
       try {
         const stat = await fs.lstat(file);
-        if (stat.isFile() && stat.size <= 10 * 1024 * 1024 && await fs.realpath(file) === file) result.push(file);
+        const expected = path.join(realRoot, path.relative(projectRoot,file));
+        if (stat.isFile() && stat.size <= 10 * 1024 * 1024 && await fs.realpath(file) === expected) result.push(file);
       } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
     }
     return result;
