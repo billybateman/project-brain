@@ -1,18 +1,23 @@
+# Optional validation example for a target repository.
+# Generated intelligence remains on the ephemeral runner; it is not uploaded or committed.
 name: Project Brain Sync
-
 on:
+  workflow_dispatch:
   push:
     branches: [main]
-
+permissions:
+  contents: read
 jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Update Knowledge Graph
-        run: |
-          npx project-brain init -f
-          npx project-brain scan
+      - run: npm install --no-save --package-lock=false @billybateman/project-brain@0.2.0-beta.1
+      - run: npx --no-install project-brain init --skip-hooks --skip-instructions
+      - run: npx --no-install project-brain sync
+      - run: npx --no-install project-brain doctor

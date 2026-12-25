@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.2.0-beta.1 — unreleased
+## 0.2.0-beta.1 — 2026-12-24
 
-First candidate for a public beta in this repository.
+First published scoped beta.
 
 - Centralized synchronization, consistent committed revisions, incremental file extraction, Git history, safe generated instruction blocks and Git hook integration.
 - Background monitoring, status, repair, forced rebuild and source-diff commands.
@@ -14,4 +14,4 @@ First candidate for a public beta in this repository.
 - One npm distribution containing the CLI and MCP server, beta-only publication safeguards and clean-install verification. Internal workspaces remain private.
 - Limitations: static/heuristic analysis, source-only schema inference, incomplete cross-language and framework support, and no persistent operating-system monitoring service.
 
-The release has not been published. Confirm the npm scope, review the package contents and verify CI before publication.
+Published as `@billybateman/project-brain`. Subsequent releases require a new version and fresh validation.

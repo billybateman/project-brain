@@ -1,53 +1,15 @@
-# Installation Guide
+# Installation guide
 
-Project Brain is a repository intelligence layer that continuously analyzes your codebase and builds a living knowledge graph.
+Requires Node.js 20 or newer and npm. Git integration requires a Git repository. Install in the repository to be analyzed:
 
-## Requirements
-
-- **Node.js**: Version 20 or higher
-- **Git**: Configured in your project
-- **Package Manager**: NPM, PNPM, Yarn, or Bun
-
-## Quick Setup
-
-Open a terminal in your project's root directory and run:
-
-```bash
-npx project-brain init -i
+```sh
+npm install -D @billybateman/project-brain@beta
+npx --no-install project-brain init
+npx --no-install project-brain doctor
 ```
 
-The `-i` flag triggers **Interactive Mode**, where Project Brain will guide you through:
-1.  Detecting your project framework (Next.js, Express, etc.).
-2.  Configuring the data storage directory (default: `.project-brain/`).
-3.  Installing Git hooks for automatic intelligence updates.
-4.  Generating optimized instructions for AI agents like Claude, Cursor, and Windsurf.
+The npm package is scoped; the executable is not. Never substitute the unrelated unscoped package. A local installation keeps the executable available to hooks. Use `--skip-hooks` or `--skip-instructions` to opt out. For interactive setup use `init -i`.
 
-## Post-Installation
+Keep generated `.project-brain/` and local `brain.config.json` private unless reviewed. Back up explicitly recorded memory before upgrades; use `rebuild` rather than deleting the brain directory. SQLite is optional; see the [README](../README.md).
 
-After initialization, it is recommended to run a full scan:
-
-```bash
-project-brain scan
-```
-
-To keep your knowledge graph updated in real-time while you code, use:
-
-```bash
-project-brain watch
-```
-
-## Global Installation (Optional)
-
-If you prefer to have Project Brain available everywhere without `npx`:
-
-```bash
-npm install -g @project-brain/cli
-```
-
-## Uninstallation
-
-To remove Project Brain data, hooks, and agent instructions:
-
-```bash
-project-brain uninstall
-```
+Next: [usage](USAGE.md), [command reference](API_REFERENCE.md), [synchronization](SYNCHRONIZATION.md).

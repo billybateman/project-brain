@@ -1,4 +1,6 @@
-# Project Brain Roadmap
+# Project Brain Roadmap (historical planning notes)
+
+> Historical planning or generated discovery notes, retained for reference only. Claims, estimates, completion statuses and security descriptions are not validated against the current beta. Do not use these notes as an installation, security or product-capability reference. See the [current README](../README.md) and [synchronization guide](../docs/SYNCHRONIZATION.md).
 
 This roadmap outlines the path from the current foundation to a full production release.
 

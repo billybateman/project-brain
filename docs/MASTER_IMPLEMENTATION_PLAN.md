@@ -1,4 +1,6 @@
-# Master Implementation Plan (A-Z) - STATUS: COMPLETE
+# Master Implementation Plan (A-Z) (historical planning notes)
+
+> Historical planning or generated discovery notes, retained for reference only. Claims, estimates, completion statuses and security descriptions are not validated against the current beta. Do not use these notes as an installation, security or product-capability reference. See the [current README](../README.md) and [synchronization guide](../docs/SYNCHRONIZATION.md).
 
 ## Phase 1: Robust Scanning & Parsing (COMPLETE)
 ### Task Group 1.1: AST Intelligence

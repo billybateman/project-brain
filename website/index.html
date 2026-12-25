@@ -53,7 +53,7 @@
             </div>
             <div class="mono text-left flex items-center">
                 <span class="text-green-400 mr-3">$</span>
-                <span class="text-white">npx project-brain init -i</span>
+                <span class="text-white">npm install -D @billybateman/project-brain@beta</span>
                 <span class="animate-pulse ml-1 text-blue-500">|</span>
             </div>
         </div>
@@ -66,13 +66,13 @@
 
     <!-- Features Section -->
     <section id="features" class="py-24 px-6 max-w-7xl mx-auto">
-        <h2 class="text-4xl md:text-5xl font-black mb-16 text-center">Engineered for <span class="gradient-text">Context Perfection</span></h2>
+        <h2 class="text-4xl md:text-5xl font-black mb-16 text-center">Engineered for <span class="gradient-text">Repository Context</span></h2>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div class="feature-card bg-gray-900/50 border border-white/10 p-8 rounded-3xl">
                 <div class="w-12 h-12 bg-blue-600/20 rounded-lg flex items-center justify-center mb-6 text-2xl">🌍</div>
                 <h3 class="text-2xl font-bold mb-4">Knowledge Graph</h3>
-                <p class="text-gray-400">Automatically maps relationships between Routes, APIs, Components, and Databases. No more manual file picking.</p>
+                <p class="text-gray-400">Indexes source-derived relationships between recognized routes, APIs, components and database schemas. Verify the results in source.</p>
             </div>
             <div class="feature-card bg-gray-900/50 border border-white/10 p-8 rounded-3xl">
                 <div class="w-12 h-12 bg-purple-600/20 rounded-lg flex items-center justify-center mb-6 text-2xl">🤖</div>
@@ -82,7 +82,7 @@
             <div class="feature-card bg-gray-900/50 border border-white/10 p-8 rounded-3xl">
                 <div class="w-12 h-12 bg-pink-600/20 rounded-lg flex items-center justify-center mb-6 text-2xl">🕰️</div>
                 <h3 class="text-2xl font-bold mb-4">Git Intelligence</h3>
-                <p class="text-gray-400">Attributes commits to features. AI agents now understand the 'Why' behind every architectural change.</p>
+                <p class="text-gray-400">Indexes Git history and helps surface relevant changes for review.</p>
             </div>
         </div>
     </section>
@@ -93,16 +93,14 @@
             <h2 class="text-4xl md:text-5xl font-black mb-12 text-center underline decoration-blue-600 decoration-8 underline-offset-8">The Frustration</h2>
             <div class="text-xl text-gray-300 space-y-8 leading-relaxed">
                 <p>
-                    It started with a simple task. An AI agent, some source code, and a request. But then came the bills. Millions of tokens wasted. Daily limits hit in minutes. Hourly limits hit in seconds.
+                    It started with a simple task. An AI agent, some source code, and a request. But then came the bills. Repeated context gathering can be frustrating.
                 </p>
-                <div class="p-8 bg-black/50 border-l-4 border-red-500 italic">
-                    "I was spending $50 a day on tokens just to have the AI tell me it couldn't find the right file or, worse, send the same 10 files over and over for every single prompt."
-                </div>
+                
                 <p>
-                    The problem was clear: **AI agents have no memory.** Every call is a blank slate. They rescan, re-read, and re-guess. They lack the architectural map that every senior engineer carries in their head.
+                    The problem was clear: AI coding agents can miss existing implementations or lose important context across sessions.
                 </p>
                 <p>
-                    Project Brain was built to be that head. A persistent, running context of your file tree, your function signatures, your DB schemas, and your feature boundaries. By providing exact, targeted context, we've reduced token waste by up to 80% and improved AI accuracy by 10x.
+                    Project Brain provides a persistent, local index of repository structure and explicitly recorded decisions. It aims to help agents retrieve useful evidence; results are heuristic and should be verified.
                 </p>
                 <div class="text-center pt-8">
                     <p class="font-bold text-white mb-2">Built for developers, by a frustrated developer.</p>
@@ -115,10 +113,10 @@
     <!-- CTA Section -->
     <section class="py-24 px-6 text-center">
         <div class="max-w-3xl mx-auto bg-gradient-to-r from-blue-600 to-purple-600 p-12 rounded-[3rem] shadow-2xl">
-            <h2 class="text-4xl md:text-6xl font-black mb-8 italic">Ready to fix your AI?</h2>
-            <p class="text-xl mb-10 text-white/80">Save tokens, save time, and build better with Project Brain.</p>
+            <h2 class="text-4xl md:text-6xl font-black mb-8 italic">Try Project Brain beta</h2>
+            <p class="text-xl mb-10 text-white/80">Explore the public beta and verify its output against your source code.</p>
             <div class="bg-black/30 p-4 rounded-xl inline-block mono text-lg mb-8 border border-white/20">
-                npx project-brain init
+                npm install -D @billybateman/project-brain@beta<br/>npx --no-install project-brain init
             </div>
             <br/>
             <a href="knowledge-base/index.html" class="inline-block bg-white text-black px-12 py-4 rounded-full font-black text-xl hover:scale-105 transition transform">Get Started Free</a>

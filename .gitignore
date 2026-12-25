@@ -9,3 +9,21 @@ dist/
 brain.config.json
 coverage/
 .turbo/
+
+# Local credentials and generated private intelligence
+.env.*
+!.env.example
+!.env.sample
+.npmrc
+.netrc
+.pypirc
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm

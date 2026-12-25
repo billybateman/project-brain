@@ -4,11 +4,11 @@ Persistent, local repository intelligence for AI coding agents.
 
 Project Brain maintains a source-derived knowledge graph, a Git history index and explicitly recorded project memory. It helps coding agents find existing implementations, trace static change impact and retrieve context based on the current repository instead of repeatedly guessing at its architecture.
 
-> Beta candidate: 0.2.0-beta.1. The package name below is proposed until the owner confirms npm scope access and the release is published. The unrelated unscoped npm package `project-brain` is not this project.
+> Public beta package: [`@billybateman/project-brain@0.2.0-beta.1`](https://www.npmjs.com/package/@billybateman/project-brain). The CLI executable is `project-brain`. The unrelated unscoped npm package `project-brain` is not this project.
 
 ## Installation
 
-Requires Node.js 20 or newer, npm and Git for Git integration. Once the beta is published, install it in the repository you want to analyze:
+Requires Node.js 20 or newer, npm and Git for Git integration. Install the beta in the repository you want to analyze:
 
 ```sh
 npm install -D @billybateman/project-brain@beta
@@ -88,6 +88,10 @@ npm run release -- --check
 ```
 
 The check builds and tests the workspaces, assembles one public-facing tarball, installs it into a clean temporary fixture, and verifies both CLI and MCP behavior. No npm publish is performed. See [release preparation](docs/RELEASE.md) and [synchronization details](docs/SYNCHRONIZATION.md) for development and known limits.
+
+## Contributing and security
+
+Read the [installation guide](docs/INSTALLATION.md), [command reference](docs/API_REFERENCE.md), [contribution guide](CONTRIBUTING.md), and [security policy](SECURITY.md). This is beta software; report reproducible issues without attaching private source code, credentials, or generated project intelligence.
 
 ## License
 

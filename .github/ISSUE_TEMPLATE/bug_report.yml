@@ -1,0 +1,31 @@
+name: Bug report
+description: Report a reproducible Project Brain bug
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: "Use synthetic fixtures and redact logs. Never include credentials, private source, generated intelligence, or personal information. See SECURITY.md for vulnerabilities."
+  - type: input
+    id: version
+    attributes:
+      label: Project Brain version
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS and Node.js version
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps (sanitized)
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true

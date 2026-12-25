@@ -1,7 +1,7 @@
-# Repository intelligence synchronization (development branch)
+# Repository intelligence synchronization
 
-This branch centralizes the CLI, installer, and MCP refresh lifecycle around
-`@project-brain/engine`. No npm release has been published from this repository.
+Project Brain centralizes the CLI, installer, and MCP refresh lifecycle around
+`@project-brain/engine`. The scoped beta package is `@billybateman/project-brain`.
 
 ## Commands
 

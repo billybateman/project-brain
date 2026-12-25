@@ -1,4 +1,6 @@
-# Project Brain - Page Audit (CLI & Dashboard)
+# Project Brain - Page Audit (CLI & Dashboard) (historical planning notes)
+
+> Historical planning or generated discovery notes, retained for reference only. Claims, estimates, completion statuses and security descriptions are not validated against the current beta. Do not use these notes as an installation, security or product-capability reference. See the [current README](../README.md) and [synchronization guide](../docs/SYNCHRONIZATION.md).
 
 ## CLI "Pages" (Output Screens)
 
