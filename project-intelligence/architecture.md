@@ -1,4 +1,6 @@
-# Project Brain - Architecture Report
+# Project Brain - Architecture Report (historical planning notes)
+
+> Historical planning or generated discovery notes, retained for reference only. Claims, estimates, completion statuses and security descriptions are not validated against the current beta. Do not use these notes as an installation, security or product-capability reference. See the [current README](../README.md) and [synchronization guide](../docs/SYNCHRONIZATION.md).
 
 ## System Overview
 Project Brain is built as a TypeScript monorepo using TurboRepo for efficient build orchestration. It follows a modular architecture where specific concerns (scanning, graph building, AI context) are isolated into independent packages.

@@ -1,4 +1,6 @@
-# Project Brain - API Catalog
+# Project Brain - API Catalog (historical planning notes)
+
+> Historical planning or generated discovery notes, retained for reference only. Claims, estimates, completion statuses and security descriptions are not validated against the current beta. Do not use these notes as an installation, security or product-capability reference. See the [current README](../README.md) and [synchronization guide](../docs/SYNCHRONIZATION.md).
 
 ## Internal Tooling APIs (MCP)
 

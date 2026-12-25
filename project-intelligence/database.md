@@ -1,4 +1,6 @@
-# Project Brain - Database Intelligence
+# Project Brain - Database Intelligence (historical planning notes)
+
+> Historical planning or generated discovery notes, retained for reference only. Claims, estimates, completion statuses and security descriptions are not validated against the current beta. Do not use these notes as an installation, security or product-capability reference. See the [current README](../README.md) and [synchronization guide](../docs/SYNCHRONIZATION.md).
 
 ## Overview
 Project Brain performs static analysis on database-related files to map schema definitions and relationships. It supports various ORMs and raw SQL patterns.

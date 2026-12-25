@@ -21,106 +21,23 @@
     </style>
 </head>
 <body class="bg-gray-50">
-    <nav class="h-16 border-b bg-white flex items-center justify-between px-8 sticky top-0 z-50">
-        <div class="flex items-center space-x-4">
-            <a href="../index.html" class="text-xl font-black text-blue-600">PROJECT BRAIN</a>
-            <span class="text-gray-300">/</span>
-            <span class="font-semibold">Knowledge Base</span>
-        </div>
-        <div class="flex items-center space-x-6">
-            <a href="https://github.com/billybateman/project-brain" class="text-gray-600 hover:text-blue-600">GitHub</a>
-            <a href="../index.html" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold">Back to Site</a>
-        </div>
-    </nav>
-
-    <div class="max-w-7xl mx-auto flex px-8">
-        <!-- Sidebar -->
-        <aside class="w-64 sidebar py-10 hidden md:block">
-            <nav class="space-y-1">
-                <p class="text-xs font-bold text-gray-400 uppercase tracking-widest px-4 mb-2">Getting Started</p>
-                <a href="#intro" class="nav-link active">Introduction</a>
-                <a href="#installation" class="nav-link">Installation</a>
-                <a href="#quickstart" class="nav-link">Quick Start</a>
-
-                <p class="text-xs font-bold text-gray-400 uppercase tracking-widest px-4 mt-8 mb-2">Core Commands</p>
-                <a href="#cmd-init" class="nav-link">init</a>
-                <a href="#cmd-scan" class="nav-link">scan</a>
-                <a href="#cmd-context" class="nav-link">context</a>
-                <a href="#cmd-status" class="nav-link">status</a>
-                <a href="#cmd-watch" class="nav-link">watch</a>
-
-                <p class="text-xs font-bold text-gray-400 uppercase tracking-widest px-4 mt-8 mb-2">Advanced</p>
-                <a href="#mcp" class="nav-link">MCP Server</a>
-                <a href="#drift" class="nav-link">Schema Drift</a>
-                <a href="#snapshots" class="nav-link">Snapshots</a>
-            </nav>
-        </aside>
-
-        <!-- Content -->
-        <main class="flex-1 py-10 md:pl-16 max-w-3xl">
-            <section id="intro">
-                <h1 class="text-5xl font-black mb-6">Introduction</h1>
-                <p class="text-xl text-gray-500">
-                    Project Brain is an installable repository intelligence layer for AI-assisted development.
-                </p>
-                <p>
-                    It scans your source code, APIs, databases, routes, services, tests, Git history, and project structure to build a searchable knowledge graph and context engine for modern AI coding tools.
-                </p>
-            </section>
-
-            <section id="installation">
-                <h2>Installation</h2>
-                <p>Project Brain requires Node.js 20 or higher. You can use it via <code>npx</code> without permanent installation, or install it globally.</p>
-                <h3>Global Install</h3>
-                <pre class="mono">npm install -g project-brain</pre>
-                <h3>Requirements</h3>
-                <ul class="list-disc ml-6 space-y-2">
-                    <li><strong>Git:</strong> Must be initialized in your project.</li>
-                    <li><strong>Supported Languages:</strong> TypeScript, JavaScript, Python, PHP, Go, Rust.</li>
-                </ul>
-            </section>
-
-            <section id="quickstart">
-                <h2>Quick Start</h2>
-                <p>To get started with Project Brain in any repository, run the following command:</p>
-                <pre class="mono">npx project-brain init -i</pre>
-                <p>This will start the <strong>Interactive Setup</strong> which detects your framework and installs the necessary Git hooks.</p>
-            </section>
-
-            <section id="cmd-init">
-                <h2>Command: <code>init</code></h2>
-                <p>The <code>init</code> command prepares your project for intelligence tracking.</p>
-                <ul class="list-disc ml-6 space-y-2">
-                    <li><code>-f, --force</code>: Re-initialize and overwrite existing configuration.</li>
-                    <li><code>-i, --interactive</code>: Walk through configuration step-by-step.</li>
-                </ul>
-            </section>
-
-            <section id="cmd-scan">
-                <h2>Command: <code>scan</code></h2>
-                <p>Performs a full deep scan of the repository. This is the foundation of the knowledge graph.</p>
-                <pre class="mono">project-brain scan --sqlite</pre>
-                <p>The <code>--sqlite</code> flag is recommended for large repositories (>1000 files) to enable high-performance querying.</p>
-            </section>
-
-            <section id="mcp">
-                <h2>MCP Server</h2>
-                <p>Project Brain includes a built-in Model Context Protocol (MCP) server. This allows AI agents like Claude to talk directly to your codebase intelligence.</p>
-                <h3>Adding to Claude Desktop</h3>
-                <p>Add the following to your <code>claude_desktop_config.json</code>:</p>
-                <pre class="mono">
-{
-  "mcpServers": {
-    "project-brain": {
-      "command": "npx",
-      "args": ["-y", "project-brain", "mcp"]
-    }
-  }
-}</pre>
-            </section>
-
-            <div class="h-64"></div>
-        </main>
-    </div>
+  <main class="max-w-4xl mx-auto p-8">
+    <a href="../index.html">Project Brain</a>
+    <h1 class="text-5xl font-black my-8">Getting started</h1>
+    <p>Project Brain is a local repository intelligence beta. Requires Node.js 20 or newer and npm; Git integration requires Git.</p>
+    <h2>Install in your target repository</h2>
+    <pre class="mono">npm install -D @billybateman/project-brain@beta
+npx --no-install project-brain init
+npx --no-install project-brain doctor</pre>
+    <p>Do not install the unrelated unscoped npm package. Initialization can create local data, hooks and instructions; use <code>--skip-hooks</code> or <code>--skip-instructions</code> to opt out.</p>
+    <h2>Refresh and query</h2>
+    <pre class="mono">npx --no-install project-brain sync
+npx --no-install project-brain context "Add MFA" --json
+npx --no-install project-brain watch --daemon</pre>
+    <p>Context and MCP queries refresh when needed. Static results are not runtime tracing. Keep generated knowledge private and back up explicit memory.</p>
+    <h2>MCP</h2>
+    <p>See the repository README for the supported stdio MCP configuration and working directory requirements.</p>
+    <p><a href="commands.html">Command reference</a> · <a href="https://github.com/billybateman/project-brain">Repository and README</a> · <a href="https://www.npmjs.com/package/@billybateman/project-brain">npm package</a></p>
+  </main>
 </body>
 </html>

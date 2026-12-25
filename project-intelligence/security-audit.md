@@ -1,4 +1,6 @@
-# Project Brain - Security Audit
+# Project Brain - Security Audit (historical planning notes)
+
+> Historical planning or generated discovery notes, retained for reference only. Claims, estimates, completion statuses and security descriptions are not validated against the current beta. Do not use these notes as an installation, security or product-capability reference. See the [current README](../README.md) and [synchronization guide](../docs/SYNCHRONIZATION.md).
 
 ## Authentication & Authorization
 - **CLI**: Relies on local filesystem permissions. No multi-user authentication is required for local operation.

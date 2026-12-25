@@ -1,4 +1,6 @@
-# Project Brain - Executive Summary
+# Project Brain - Executive Summary (historical planning notes)
+
+> Historical planning or generated discovery notes, retained for reference only. Claims, estimates, completion statuses and security descriptions are not validated against the current beta. Do not use these notes as an installation, security or product-capability reference. See the [current README](../README.md) and [synchronization guide](../docs/SYNCHRONIZATION.md).
 
 ## Overview
 Project Brain is a sophisticated repository intelligence platform designed to bridge the context gap between developers, their codebases, and AI coding agents. It provides a persistent, living knowledge graph that maps architectural relationships, Git history, and feature definitions.
